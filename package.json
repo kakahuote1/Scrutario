@@ -1,0 +1,127 @@
+{
+  "name": "scrutario",
+  "version": "0.1.0",
+  "description": "Local OCR text library and full-text search desktop app for classical Chinese sources.",
+  "author": "local",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/start-electron.js",
+    "preview": "node scripts/preview.js",
+    "smoke:documents": "node scripts/smoke-documents.js",
+    "smoke:text-clean": "node scripts/smoke-text-clean.js",
+    "smoke:search-db": "node scripts/smoke-search-db.js",
+    "smoke:scan-rules": "node scripts/smoke-scan-rules.js",
+    "smoke:scan-rule-template": "node scripts/smoke-scan-rule-template.js",
+    "smoke:exporters": "node scripts/smoke-exporters.js",
+    "smoke:ocr-packages": "node scripts/smoke-ocr-packages.js",
+    "smoke:ui": "node scripts/smoke-ui-screenshots.js",
+    "smoke:ui-interactions": "node scripts/smoke-ui-interactions.js",
+    "smoke:search": "node scripts/smoke-search.js",
+    "smoke:chunks": "node scripts/smoke-ocr-chunks.js",
+    "smoke:real-ocr-samples": "node scripts/smoke-real-ocr-samples.js",
+    "smoke:ocr-concurrency": "node scripts/smoke-ocr-concurrency.js",
+    "smoke:library-package": "node scripts/smoke-library-package.js",
+    "smoke:pdf-boundaries": "node scripts/smoke-pdf-boundaries.js",
+    "smoke:large-pdf-ui": "node scripts/smoke-large-pdf-ui.js",
+    "smoke:large-pdf-rules": "node scripts/smoke-large-pdf-rules.js",
+    "smoke:image-to-pdf": "node scripts/smoke-image-to-pdf.js",
+    "smoke:document-importer": "node scripts/smoke-document-importer.js",
+    "smoke:training": "node scripts/smoke-training.js",
+    "build:training-package": "node scripts/export-default-training-package.js",
+    "build:packages": "node scripts/export-default-packages.js",
+    "smoke:default-packages": "node scripts/smoke-default-packages.js",
+    "smoke:app": "node scripts/smoke-electron.js",
+    "stress:search": "node scripts/stress-search-db.js",
+    "stress:rules": "node scripts/stress-scan-rules.js",
+    "stress:ocr-chunks": "node scripts/stress-ocr-chunks.js",
+    "verify:ocr-capabilities": "node scripts/verify-ocr-capabilities.js",
+    "release:clean": "node scripts/clean-release-output.js",
+    "build:update-manifest": "node scripts/write-update-manifest.js",
+    "build:win": "electron-builder --win nsis && npm run build:packages && npm run build:update-manifest"
+  },
+  "dependencies": {
+    "7zip-bin": "^5.2.0",
+    "electron-updater": "^6.8.3",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.4.624",
+    "sql.js": "^1.14.1"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "app.scrutario.desktop",
+    "productName": "Scrutario",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "artifactName": "Scrutario_Setup.${ext}",
+    "files": [
+      "src/**/*",
+      "package.json",
+      "build/icon.ico",
+      "build/icon.png"
+    ],
+    "asarUnpack": [
+      "node_modules/7zip-bin/**"
+    ],
+    "afterPack": "scripts/after-pack-icon.js",
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      },
+      {
+        "from": "third-party-licenses",
+        "to": "third-party-licenses"
+      },
+      {
+        "from": "assets/default-training-package",
+        "to": "default_training_package"
+      },
+      {
+        "from": "assets/default-document-converter",
+        "to": "default_document_converter"
+      },
+      {
+        "from": "vendor/umi-ocr/Umi-OCR_Rapid_v2.1.5",
+        "to": "default_ocr/umi-paddle",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "!**/*.pyo",
+          "!**/*.log",
+          "!**/logs/**",
+          "!**/cache/**",
+          "!**/tmp/**",
+          "!**/temp/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "include": "build/installer.nsh",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": true,
+      "shortcutName": "Scrutario",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico"
+    }
+  }
+}

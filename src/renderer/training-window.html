@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>训练与数据集</title>
+    <link rel="stylesheet" href="./training-window.css">
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <h1>训练与数据集</h1>
+        <p>截图、录入正确文字、后台训练模型?此窗口可独立拖动、缩放和最小化</p>
+      </div>
+      <div class="header-actions">
+        <button id="compactButton" type="button">只看样本</button>
+        <button id="refreshButton" type="button">刷新</button>
+      </div>
+    </header>
+
+    <div id="progressPopup" class="progress-popup" hidden>
+      <div>
+        <strong id="progressTitle">正在处理</strong>
+        <span id="progressText">请稍候</span>
+      </div>
+      <b id="progressPercent">0%</b>
+      <div class="progress-track"><div id="progressBar"></div></div>
+    </div>
+
+    <main id="workspace" class="workspace">
+      <aside id="datasetPanel" class="side-panel">
+        <div class="panel-title">
+          <strong>训练集</strong>
+          <button id="newDatasetButton" type="button">新建</button>
+        </div>
+        <select id="datasetSelect" aria-label="选择训练集"></select>
+        <label>
+          训练集名称
+          <input id="datasetName" autocomplete="off">
+        </label>
+        <div class="vertical-actions">
+          <button id="saveDatasetButton" type="button">保存训练集</button>
+          <button id="importDatasetButton" type="button">导入训练集</button>
+          <button id="exportDatasetButton" type="button">导出训练集</button>
+          <button id="openTrainingFolderButton" type="button">打开本地目录</button>
+        </div>
+        <div id="taskStatus" class="operation-log">训练任务空闲</div>
+      </aside>
+
+      <section class="samples-panel">
+        <div class="samples-toolbar">
+          <div>
+            <strong id="sampleCount">0 条样本</strong>
+            <span>Ctrl+V 可粘贴刚截图的图片；右键图片可删除</span>
+          </div>
+          <button id="addSampleButton" type="button" class="primary-button">新增条目</button>
+        </div>
+        <div class="hint">建议截图为一行或一列文字；多行多列时，右侧文字要按原图阅读顺序逐字对应</div>
+        <div id="sampleList" class="sample-list"></div>
+      </section>
+
+      <aside id="submitPanel" class="side-panel submit-panel">
+        <div id="environmentNotice" class="environment-notice" hidden>
+          <strong>训练环境不可用</strong>
+          <span>需要先导入或下载训练能力包，并通过本地验证</span>
+          <div class="notice-actions">
+            <button id="installTrainingPackageButton" type="button">下载训练包</button>
+            <button id="importTrainingPackageButton" type="button">导入离线包</button>
+            <button id="selfTestTrainingPackageButton" type="button">本地验证</button>
+          </div>
+        </div>
+
+        <div class="panel-switch" role="tablist" aria-label="训练侧栏">
+          <button type="button" class="active" data-side-panel="train" aria-selected="true">模型训练</button>
+          <button type="button" data-side-panel="models" aria-selected="false">模型管理</button>
+        </div>
+
+        <div id="trainPanel" class="submit-page active" data-submit-page="train">
+          <div class="panel-title">
+            <strong>模型训练</strong>
+          </div>
+          <label>
+            模型名称
+            <input id="modelName" autocomplete="off">
+          </label>
+          <label>
+            训练基底
+            <select id="baseModelSelect"></select>
+          </label>
+          <div id="baseModelHint" class="base-hint">选择内置或本地模型作为训练基底</div>
+          <label>
+            能力说明
+            <textarea id="modelDescription" rows="2"></textarea>
+          </label>
+          <label>
+            适用资料
+            <input id="modelApplicableTo" autocomplete="off">
+          </label>
+          <label>
+            备注
+            <textarea id="modelNotes" rows="2"></textarea>
+          </label>
+          <label>
+            训练完成后
+            <select id="resultAction">
+              <option value="save-as">另存为新模型</option>
+              <option value="replace">替换当前模型（自动备份）</option>
+            </select>
+          </label>
+          <div class="task-progress">
+            <div>
+              <span id="taskMessage">等待提交</span>
+              <b id="taskPercent">0%</b>
+            </div>
+            <div class="progress-track"><div id="taskBar"></div></div>
+          </div>
+          <button id="submitTrainingButton" type="button" class="primary-button">提交并后台训练</button>
+          <button id="cancelTrainingButton" type="button" class="danger-button">取消训练</button>
+        </div>
+
+        <div id="modelPanel" class="submit-page" data-submit-page="models">
+          <div class="panel-title">
+            <strong>本地模型库</strong>
+          </div>
+          <button id="backupSelectedModelButton" type="button">备份所选基底</button>
+          <button id="importModelButton" type="button">导入模型包</button>
+          <div id="modelList" class="model-list"></div>
+          <div id="backupList" class="model-list" hidden></div>
+        </div>
+      </aside>
+    </main>
+
+    <div id="imageMenu" class="context-menu" hidden>
+      <button type="button" data-action="clear">删除这张截图</button>
+      <button type="button" data-action="delete" class="danger-text">删除整条样本</button>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+    <script src="./training-window.js"></script>
+  </body>
+</html>

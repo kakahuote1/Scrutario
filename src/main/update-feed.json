@@ -1,0 +1,7 @@
+{
+  "owner": "kakahuote1",
+  "repo": "Scrutario",
+  "channel": "latest",
+  "enabled": true,
+  "checkIntervalMinutes": 360
+}

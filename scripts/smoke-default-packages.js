@@ -1,0 +1,80 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { OcrPackageManager } = require('../src/main/ocr-packages');
+const { DocumentConverterManager } = require('../src/main/document-converters');
+const { TrainingManager } = require('../src/main/training');
+const { prepareImportedDocument } = require('../src/main/document-importer');
+
+const root = path.resolve(__dirname, '..');
+const packageDir = path.join(root, 'dist', 'packages');
+const userDataDir = path.join(root, 'tmp', 'default_package_import_smoke');
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function exists(filePath) {
+  return fs.access(filePath).then(() => true, () => false);
+}
+
+function progressCollector(events) {
+  return (event = {}) => {
+    if (event.stage) events.push(event.stage);
+  };
+}
+
+async function main() {
+  await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+
+  const ocrPackagePath = path.join(packageDir, 'umi_paddle.socr');
+  const converterPackagePath = path.join(packageDir, 'doc_converter.sconv');
+  const trainingPackagePath = path.join(packageDir, 'paddleocr_train.strain');
+  assert(await exists(ocrPackagePath), 'umi_paddle.socr is missing');
+  assert(await exists(converterPackagePath), 'doc_converter.sconv is missing');
+  assert(await exists(trainingPackagePath), 'paddleocr_train.strain is missing');
+
+  const ocrEvents = [];
+  const ocr = new OcrPackageManager(path.join(userDataDir, 'ocr'));
+  await ocr.init();
+  const ocrList = await ocr.importOfflinePackage(ocrPackagePath, progressCollector(ocrEvents));
+  assert(ocrList.some((item) => item.id === 'umi-paddle' && item.installed && item.active), 'imported Umi OCR package is not installed and active');
+  assert(ocrEvents.includes('ocr_package_import') && ocrEvents.includes('ocr_package_verify'), 'OCR package import progress missing');
+
+  const converterEvents = [];
+  const converter = new DocumentConverterManager(path.join(userDataDir, 'conv'));
+  await converter.init();
+  const converterList = await converter.importOfflinePackage(converterPackagePath, progressCollector(converterEvents));
+  assert(converterList.some((item) => item.installed && !item.builtin && item.exportable), 'imported document converter package is not full managed/exportable');
+  assert(converterEvents.includes('converter_import') && converterEvents.includes('converter_import_done'), 'document converter import progress missing');
+  const converterTools = await converter.getToolPaths();
+  assert(converterTools.sofficePath && await exists(converterTools.sofficePath), 'imported converter is missing LibreOffice');
+  const epubFixture = path.join(root, 'test', 'epub测试.epub');
+  if (await exists(epubFixture)) {
+    const prepared = await prepareImportedDocument(epubFixture, {
+      tempRoot: path.join(userDataDir, 'conv-layout-smoke'),
+      importMode: 'layout-pdf',
+      converterTools
+    });
+    assert(prepared.kind === 'layout-pdf' && prepared.pages.join('').trim().length > 0, 'imported converter failed EPUB layout import');
+    await prepared.cleanup();
+  }
+
+  const trainingEvents = [];
+  const training = new TrainingManager(path.join(userDataDir, 'train'));
+  await training.init();
+  await training.importTrainingPackage(trainingPackagePath, progressCollector(trainingEvents));
+  const trainingList = await training.listTrainingPackages();
+  assert(trainingList.some((item) => item.installed && item.supportsTraining), 'imported training package is not usable');
+  assert(trainingEvents.includes('training_package_import') && trainingEvents.includes('training_package_import_done'), 'training package import progress missing');
+
+  console.log(JSON.stringify({ ok: true, ocrEvents, converterEvents, trainingEvents }));
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+  });

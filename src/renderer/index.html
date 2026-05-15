@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scrutario</title>
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./desktop-ui.css">
+    <link rel="stylesheet" href="./studio-ui.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <img src="../../build/icon.png" alt="">
+          </div>
+          <div>
+            <h1>Scrutario</h1>
+            <p id="libraryMeta">本地资料库</p>
+          </div>
+        </div>
+
+        <div class="top-actions command-cluster">
+          <button id="globalImportButton" type="button" class="primary-button command-button" title="导入资料" aria-label="导入资料">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10m0-10 4 4m-4-4-4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+            <span>导入资料</span>
+          </button>
+          <button id="trainingHomeButton" type="button" class="command-button" title="训练与数据集" aria-label="训练与数据集">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM8 8h8M8 12h5M8 16h7"/></svg>
+            <span>训练与数据集</span>
+          </button>
+          <button id="settingsButton" type="button" class="command-button" title="设置" aria-label="设置">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.67 4.14a2.34 2.34 0 0 1 4.66 0 2.34 2.34 0 0 0 3.32 1.91 2.34 2.34 0 0 1 2.33 4.04 2.34 2.34 0 0 0 0 3.82 2.34 2.34 0 0 1-2.33 4.04 2.34 2.34 0 0 0-3.32 1.91 2.34 2.34 0 0 1-4.66 0 2.34 2.34 0 0 0-3.32-1.91 2.34 2.34 0 0 1-2.33-4.04 2.34 2.34 0 0 0 0-3.82 2.34 2.34 0 0 1 2.33-4.04 2.34 2.34 0 0 0 3.32-1.91Z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
+            <span>设置</span>
+          </button>
+          <button id="themeToggleButton" type="button" class="command-button rail-theme-toggle" title="切换黑夜模式" aria-label="切换黑夜模式">
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.3A7.4 7.4 0 0 1 9.7 4 8.3 8.3 0 1 0 20 14.3Z"/></svg>
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V2m0 20v-2m8-8h2M2 12h2m13.7-5.7 1.4-1.4M4.9 19.1l1.4-1.4m0-11.4L4.9 4.9m14.2 14.2-1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>
+            <span>黑夜模式</span>
+          </button>
+          <button id="saveSettingsTopButton" type="button" class="primary-button settings-top-button" hidden>保存设置</button>
+          <button id="exitSettingsTopButton" type="button" class="settings-top-button" hidden>退出设置</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside id="libraryRail" class="library-rail" aria-label="资料目录">
+          <div class="rail-header">
+            <div>
+              <h2>资料库</h2>
+              <p>拖入 PDF、图片或常见文档</p>
+            </div>
+            <button id="libraryCollapseButton" type="button" class="rail-collapse-button" title="收起资料栏" aria-label="收起资料栏">‹</button>
+          </div>
+          <div class="rail-mode-tabs" role="tablist" aria-label="侧栏模式">
+            <button id="railCategoryTab" type="button" class="active" role="tab" aria-selected="true" aria-controls="railCategoryCard" title="目录" aria-label="目录">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v12.5H8.5A3.5 3.5 0 0 1 5 17V4.5Zm3.5 0A3.5 3.5 0 0 0 5 8m4 2.2h7m-7 3.4h7"/></svg>
+              <span>目录</span>
+            </button>
+            <button id="railSearchTab" type="button" role="tab" aria-selected="false" aria-controls="railSearchCard" title="搜索" aria-label="搜索">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.3-4.3M10.8 18a7.2 7.2 0 1 1 0-14.4 7.2 7.2 0 0 1 0 14.4Z"/></svg>
+              <span>搜索</span>
+            </button>
+            <button id="railBookmarksTab" type="button" role="tab" aria-selected="false" aria-controls="railBookmarksCard" title="书签" aria-label="书签">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.8A2.8 2.8 0 0 1 8.8 2h6.4A2.8 2.8 0 0 1 18 4.8V21l-6-3.2L6 21z"/></svg>
+              <span>书签</span>
+            </button>
+          </div>
+          <section id="railSearchCard" class="rail-side-card" aria-label="资料搜索">
+          <form id="searchForm" class="rail-search">
+            <div class="rail-search-row">
+              <input id="searchInput" type="search" autocomplete="off" placeholder="搜书名、作者或正文">
+              <button type="submit" class="primary-button">搜索</button>
+            </div>
+            <div class="rail-search-options">
+              <select id="searchModeSelect" aria-label="检索模式">
+                <option value="fuzzy" selected>模糊检索</option>
+                <option value="exact">精确检索</option>
+              </select>
+            </div>
+          </form>
+          <section id="searchResultsPanel" class="rail-results" hidden>
+            <div class="search-meta-row">
+              <span id="resultCount">0 条结果</span>
+            </div>
+            <div id="resultsList" class="results-list"></div>
+          </section>
+          </section>
+          <section id="railCategoryCard" class="rail-side-card active" aria-label="资料目录">
+          <section class="rail-category" aria-label="资料目录">
+            <div class="rail-category-head">
+              <strong>目录</strong>
+              <button id="categoryClearButton" type="button">清除分组</button>
+            </div>
+            <select id="categoryFieldSelect" aria-label="目录方式">
+              <option value="">默认目录</option>
+              <option value="fileType">按文件类型</option>
+              <option value="title">按书名</option>
+              <option value="author">按作者</option>
+              <option value="dynasty">按年代</option>
+              <option value="version">按版本</option>
+              <option value="source">按来源</option>
+              <option value="tags">按标签</option>
+              <option value="remarks">按备注</option>
+            </select>
+            <label class="category-fuzzy-toggle">
+              <input id="categoryFuzzyToggle" type="checkbox">
+              <span>模糊合并相近写法</span>
+            </label>
+            <p id="categoryHint">默认按资料列表展示；选择字段后会按目录分组</p>
+            <div id="categoryTree" class="category-tree"></div>
+          </section>
+          </section>
+          <section id="railBookmarksCard" class="rail-side-card" aria-label="书签">
+            <form id="bookmarkSearchForm" class="rail-search bookmark-search">
+              <div class="rail-search-row">
+                <input id="bookmarkSearchInput" type="search" autocomplete="off" placeholder="搜索书签名称或备注">
+                <button type="submit" class="primary-button">搜索</button>
+              </div>
+              <button id="addBookmarkButton" type="button" class="secondary-button">添加当前页书签</button>
+            </form>
+            <div id="bookmarkList" class="bookmark-list"></div>
+          </section>
+          <section class="rail-current" aria-label="当前资料">
+            <div class="panel-title">当前资料</div>
+            <strong id="librarySelectedTitle">未选择资料</strong>
+            <span id="librarySelectedMeta">选择资料后可校对、OCR 或导出全文</span>
+            <div class="rail-current-grid">
+              <div><span>页数</span><b id="librarySelectedPages">0</b></div>
+              <div><span>状态</span><b id="librarySelectedStatus">未选择</b></div>
+            </div>
+          </section>
+          <div id="selectionBar" class="selection-bar" hidden>
+            <span id="selectionCount">已选择 0 项</span>
+            <button id="batchDeleteButton" type="button" class="danger-button">批量删除</button>
+          </div>
+          <div id="documentList" class="document-list"></div>
+        </aside>
+
+        <section class="work-area">
+          <section class="document-strip">
+            <div>
+              <div id="currentTitle" class="current-title">尚未选择资料</div>
+              <div id="currentMeta" class="current-meta">先导入资料，或从左侧资料列表中选择</div>
+            </div>
+            <div class="current-tools">
+              <div id="currentStatus" class="status-pill">未选择</div>
+              <button id="documentInfoButton" type="button">资料信息</button>
+              <button id="deleteCurrentDocumentButton" type="button" class="danger-button">删除资料</button>
+            </div>
+          </section>
+
+          <div class="page-stack">
+            <section id="readerPage" class="page-view">
+              <div class="reader-toolbar command-surface">
+                <div class="page-controls toolbar-card" aria-label="翻页">
+                  <button id="prevPageButton" title="上一页" aria-label="上一页">‹</button>
+                  <input id="pageInput" type="number" min="1" value="1" aria-label="页码">
+                  <span id="pageCountLabel">/ 0</span>
+                  <button id="nextPageButton" title="下一页" aria-label="下一页">›</button>
+                </div>
+
+                <div class="reader-actions">
+                  <div class="toolbar-group toolbar-group-mode" data-group-label="文本">
+                    <div class="segmented" role="tablist" aria-label="文本视图">
+                      <button id="readModeTab" type="button" class="active">阅读</button>
+                      <button id="correctionTab" type="button">校对</button>
+                      <button id="blocksTab" type="button">识别块</button>
+                    </div>
+                  </div>
+                  <div class="toolbar-group toolbar-group-ocr" data-group-label="OCR">
+                    <button id="runOcrButton" type="button">重新 OCR</button>
+                    <button id="scanRulesButton" type="button">扫描规则</button>
+                    <button id="pauseOcrButton" type="button">暂停</button>
+                    <button id="resumeOcrButton" type="button">继续</button>
+                    <button id="cancelOcrButton" type="button" class="danger-button">取消</button>
+                  </div>
+                  <div class="toolbar-group toolbar-group-file" data-group-label="文本文件">
+                    <button id="immersiveReaderButton" type="button">沉浸</button>
+                    <button id="readerFullscreenButton" type="button">全屏</button>
+                    <button id="savePageButton" class="primary-button" type="button">保存</button>
+                    <details class="toolbar-more-menu">
+                      <summary aria-label="更多文件操作" title="更多文件操作">更多</summary>
+                      <div class="toolbar-more-popover">
+                        <button id="importTextButton" type="button">导入文本</button>
+                        <button id="exportTextButton" type="button">导出全文</button>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              </div>
+
+              <div id="ocrTaskPanel" class="ocr-task-panel" hidden>
+                <div class="ocr-task-main">
+                  <strong id="ocrTaskTitle">OCR 任务</strong>
+                  <span id="ocrTaskMessage">等待任务</span>
+                </div>
+                <div class="ocr-task-progress" aria-hidden="true">
+                  <div id="ocrTaskProgressBar"></div>
+                </div>
+                <div class="ocr-task-actions">
+                  <button id="ocrIssuesButton" type="button">查看页状态</button>
+                  <button id="retryIssuesButton" type="button">重试问题页</button>
+                </div>
+              </div>
+
+              <section class="proofread-grid">
+                <div class="pdf-pane">
+                  <div class="pane-title">
+                    <span id="pdfPaneTitle">PDF 原页</span>
+                    <button id="pdfZoomResetButton" type="button">100%</button>
+                  </div>
+                  <div id="pdfFrame" class="pdf-preview-surface" aria-label="PDF 单页预览">
+                    <canvas id="pdfCanvas"></canvas>
+                    <div id="textSourcePreview" class="text-source-preview" hidden>
+                      <article class="text-source-paper">
+                        <div id="textSourcePreviewTitle" class="text-source-title"></div>
+                        <div id="textSourcePreviewBody" class="text-source-body"></div>
+                        <div id="textSourcePreviewPage" class="text-source-page"></div>
+                      </article>
+                    </div>
+                    <div id="pdfPreviewStatus" class="pdf-preview-status">等待加载 PDF 原页</div>
+                  </div>
+                  <div id="pdfHighlightLayer" class="pdf-highlight-layer" aria-hidden="true"></div>
+                  <div id="emptyPdf" class="empty-state">选择一份资料后显示 PDF 原页</div>
+                </div>
+
+                <div id="proofreadResizer" class="proofread-resizer" title="拖拽调整 PDF 与文本区域宽度"></div>
+
+                <section class="editor-pane">
+                  <div class="editor-status">
+                    <span id="editorModeLabel">阅读文本</span>
+                    <div class="editor-status-actions">
+                      <button id="localOcrButton" type="button">框选识别</button>
+                      <button id="cancelLocalOcrButton" type="button" hidden>取消框选</button>
+                      <strong id="saveState">已保存</strong>
+                    </div>
+                  </div>
+                  <div id="readingView" class="reading-view"></div>
+                  <div id="correctionView" class="editor-view">
+                    <textarea id="correctionEditor" spellcheck="false" placeholder="本页 OCR 或 PDF 文字会显示在这里"></textarea>
+                  </div>
+                  <div id="blocksView" class="blocks-view" hidden>
+                    <div id="ocrMap" class="ocr-map"></div>
+                    <div id="ocrBlockList" class="ocr-block-list"></div>
+                  </div>
+                </section>
+              </section>
+              <section id="immersiveWorkspace" class="immersive-workspace" hidden aria-label="沉浸式阅读">
+                <div class="immersive-topbar">
+                  <div>
+                    <strong>沉浸式阅读</strong>
+                    <span>拖入左侧资料可双屏阅读，右键切换布局</span>
+                  </div>
+                  <div class="immersive-controls">
+                    <button id="immersiveFullscreenButton" type="button">全屏</button>
+                    <button id="exitImmersiveButton" type="button">退出沉浸</button>
+                  </div>
+                </div>
+                <div id="immersiveCanvasGrid" class="immersive-canvas-grid" data-split="horizontal"></div>
+              </section>
+            </section>
+
+            <section id="settingsPage" class="page-view" hidden>
+              <div class="settings-shell">
+                <div class="manager-header">
+                  <div>
+                    <div class="eyebrow">设置</div>
+                    <h2>全局设置、OCR 能力、日志和本机存储</h2>
+                    <p>集中管理能力包、模型、日志、存储和键位</p>
+                  </div>
+                  <div id="settingsUnsavedBadge" class="settings-unsaved-badge" hidden>有未保存设置</div>
+                </div>
+
+                <section id="settingsOcrCard" class="settings-card" data-settings-section="ocr">
+                  <div class="settings-card-title">
+                    <div>
+                      <div class="panel-title">识别能力</div>
+                      <p>下载、导入和启用 OCR 能力；运行模式在开始 OCR 时选择</p>
+                    </div>
+                    <div class="settings-actions compact">
+                      <button id="importOfflineOcrPackageButton" type="button">导入离线能力包</button>
+                      <button id="refreshOcrPackagesButton" type="button">刷新</button>
+                    </div>
+                  </div>
+                  <div id="ocrPackageProgress" class="operation-log">等待操作</div>
+                  <div id="ocrPagePackageList" class="ocr-package-card-grid"></div>
+                </section>
+
+                <section id="settingsConverterCard" class="settings-card" data-settings-section="converter">
+                  <div class="settings-card-title">
+                    <div>
+                      <div class="panel-title">文档转换能力</div>
+                      <p>把 Word、EPUB、RTF、HTML、Markdown、TXT 等格式转换为 PDF</p>
+                    </div>
+                    <div class="settings-actions compact">
+                      <button id="importOfflineConverterPackageButton" type="button">导入离线能力包</button>
+                      <button id="exportOfflineConverterPackageButton" type="button">导出离线能力包</button>
+                      <button id="refreshConverterPackagesButton" type="button">刷新</button>
+                    </div>
+                  </div>
+                  <div id="documentConverterProgress" class="operation-log">等待操作</div>
+                  <div id="documentConverterPackageList" class="ocr-package-card-grid"></div>
+                </section>
+
+                <section id="settingsTrainingCard" class="settings-card" data-settings-section="training">
+                  <div class="settings-card-title">
+                    <div>
+                      <div class="panel-title">训练环境与训练能力包</div>
+                      <p>管理本地训练环境，不要求用户配置 Python 或命令行</p>
+                    </div>
+                    <div class="settings-actions compact">
+                      <button id="installTrainingPackageButton" type="button">下载训练包</button>
+                      <button id="importOfflineTrainingPackageButton" type="button">导入离线训练包</button>
+                      <button id="exportOfflineTrainingPackageButton" type="button">导出离线训练包</button>
+                      <button id="selfTestTrainingPackageButton" type="button">本地验证</button>
+                      <button id="openTrainingPackageDirButton" type="button">打开目录</button>
+                      <button id="clearTrainingPackageCacheButton" type="button">清理缓存</button>
+                      <button id="refreshTrainingPackagesButton" type="button">刷新</button>
+                    </div>
+                  </div>
+                  <div id="trainingPackageProgress" class="operation-log">等待操作</div>
+                  <div id="trainingPackageList" class="ocr-package-card-grid"></div>
+                </section>
+
+                <section id="settingsAppearanceCard" class="settings-card" hidden aria-hidden="true">
+                  <div class="settings-card-title">
+                    <div>
+                      <div class="panel-title">外观</div>
+                      <p>主题切换已放到左侧栏底部</p>
+                    </div>
+                  </div>
+                  <div id="themeStateLabel" class="operation-log">当前：白天模式</div>
+                </section>
+
+                <section id="settingsUpdateCard" class="settings-card" hidden aria-hidden="true">
+                  <div class="settings-card-title">
+                    <div>
+                      <div class="panel-title">软件更新</div>
+                      <p>从固定 GitHub Release 检查主程序和能力包</p>
+                    </div>
+                    <div class="settings-actions compact">
+                      <button id="saveUpdateSettingsButton" type="button" hidden>保存更新设置</button>
+                      <button id="checkUpdatesButton" type="button" hidden>检查更新</button>
+                      <button id="downloadUpdateButton" type="button" disabled>下载更新</button>
+                      <button id="installUpdateButton" type="button" disabled>重启安装</button>
+                    </div>
+                  </div>
+                  <div class="update-settings-grid">
+                    <label>
+                      <span>自动检查</span>
+                      <input id="updateEnabled" type="checkbox">
+                    </label>
+                    <label>
+                      <span>GitHub Owner</span>
+                      <input id="updateOwner" autocomplete="off" placeholder="例如 yourname">
+                    </label>
+                    <label>
+                      <span>GitHub Repo</span>
+                      <input id="updateRepo" autocomplete="off" placeholder="例如 Scrutario">
+                    </label>
+                    <label>
+                      <span>更新通道</span>
+                      <input id="updateChannel" autocomplete="off" value="latest">
+                    </label>
+                  </div>
+                  <div id="updateStatus" class="operation-log">尚未检查更新</div>
+                </section>
+
+                <section id="settingsKeybindCard" class="settings-card" data-settings-section="keybinds">
+                  <div class="settings-card-title">
+                    <div>
+                      <div class="panel-title">操作键位</div>
+                      <p>设置框选、截图、书签和训练控制台快捷键</p>
+                    </div>
+                  </div>
+                  <div class="keybind-row">
+                    <span>排除区框选键</span>
+                    <button id="excludeKeyButton" type="button">Ctrl</button>
+                    <small id="excludeKeyHint">普通拖拽为识别区；按住 Ctrl 拖拽为排除区</small>
+                  </div>
+                  <div class="keybind-row">
+                    <span>框内继续框选键</span>
+                    <button id="insideKeyButton" type="button">Shift</button>
+                    <small id="insideKeyHint">按住 Shift 可在已有框内继续画识别区；与排除键组合后可画排除区</small>
+                  </div>
+                  <div class="keybind-row">
+                    <span>规则框信息键</span>
+                    <button id="infoKeyButton" type="button">A</button>
+                    <small id="infoKeyHint">鼠标停在规则框上并按住 A，显示位置、图层和方向</small>
+                  </div>
+                  <div class="keybind-row">
+                    <span>规则框信息透明度</span>
+                    <input id="ruleInfoOpacity" type="range" min="20" max="100" value="70">
+                    <small>当前透明度：<b id="ruleInfoOpacityValue">70%</b></small>
+                  </div>
+                  <div class="keybind-row">
+                    <span>训练采集窗口键</span>
+                    <button id="trainingConsoleKeyButton" type="button">C</button>
+                    <small id="trainingConsoleKeyHint">校对时按 C 打开训练样本采集窗口</small>
+                  </div>
+                  <div class="keybind-row">
+                    <span>训练截图框选键</span>
+                    <button id="trainingCaptureKeyButton" type="button">Shift</button>
+                    <small id="trainingCaptureKeyHint">校对时按住 Shift 拖拽 PDF 原页，框选训练截图</small>
+                  </div>
+                  <div class="keybind-row">
+                    <span>添加书签键</span>
+                    <button id="bookmarkKeyButton" type="button">Ctrl+P</button>
+                    <small id="bookmarkKeyHint">阅读、校对或沉浸阅读时按 Ctrl+P 添加当前页书签</small>
+                  </div>
+                </section>
+
+                <section class="settings-card">
+                  <div class="settings-card-title">
+                    <div>
+                      <div class="panel-title">资料包</div>
+                      <p>备份、迁移或共享整套资料库</p>
+                    </div>
+                  </div>
+                  <div class="settings-actions">
+                    <button id="importLibraryPackageButton" type="button">导入资料包</button>
+                    <button id="exportLibraryPackageButton" type="button">导出资料包</button>
+                  </div>
+                </section>
+
+                <section class="settings-card">
+                  <div class="settings-card-title">
+                    <div>
+                      <div class="panel-title">系统日志</div>
+                      <p>记录导入、OCR、规则、索引、能力包和异常</p>
+                    </div>
+                    <div class="settings-actions compact">
+                      <button id="refreshLogsButton" type="button">刷新</button>
+                      <button id="openLogFolderButton" type="button">打开日志目录</button>
+                    </div>
+                  </div>
+                  <div id="logSummary" class="operation-log">日志读取中</div>
+                  <div id="logFileList" class="log-file-list"></div>
+                  <div class="settings-actions">
+                    <button id="clearOldLogsButton" type="button" class="danger-button">清理旧日志</button>
+                  </div>
+                </section>
+
+                <section class="storage-panel">
+                  <div>
+                    <div class="panel-title">本地存储</div>
+                    <p id="storageSummary">数据目录读取中</p>
+                  </div>
+                  <div class="storage-actions">
+                    <button id="openDataFolderButton" type="button">打开数据目录</button>
+                    <button id="openOcrPackageDirButton" type="button">打开能力目录</button>
+                    <button id="openOcrDownloadDirButton" type="button">打开下载缓存</button>
+                    <button id="clearOcrCacheButton" type="button">清理下载缓存</button>
+                  </div>
+                </section>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+    <div id="dropOverlay" class="drop-overlay" hidden>
+      <div>
+        <strong>释放鼠标导入资料</strong>
+        <span>PDF 会直接导入；图片会按文件名顺序自动组排成 PDF 后进入识别流程</span>
+      </div>
+    </div>
+
+    <div id="operationProgressPopup" class="operation-progress-popup" hidden popover="manual" role="status" aria-live="polite">
+      <div class="operation-progress-heading">
+        <strong id="operationProgressTitle">正在处理</strong>
+        <span id="operationProgressPercent">0%</span>
+      </div>
+      <div id="operationProgressMessage" class="operation-progress-message">请稍候</div>
+      <div class="operation-progress-track" aria-hidden="true">
+        <div id="operationProgressBar"></div>
+      </div>
+    </div>
+
+    <dialog id="importDialog" class="import-dialog">
+      <form id="importForm" method="dialog">
+        <button id="closeImportButton" class="dialog-close-button" type="button" aria-label="关闭导入向导" title="关闭导入向导">×</button>
+        <div>
+          <h2>导入资料</h2>
+          <p>第一步填写资料信息，下一步进入扫描规则；只有最后一步确认方案后才会开始 OCR</p>
+        </div>
+        <div id="importFileSummary" class="import-file-summary">尚未选择文件</div>
+        <label>
+          书名
+          <input id="importTitle" name="title" autocomplete="off">
+        </label>
+        <label>
+          作者
+          <input id="importAuthor" name="author" autocomplete="off">
+        </label>
+        <label>
+          朝代
+          <input id="importDynasty" name="dynasty" autocomplete="off">
+        </label>
+        <label>
+          版本
+          <input id="importVersion" name="version" autocomplete="off">
+        </label>
+        <label>
+          标签
+          <input id="importTags" name="tags" autocomplete="off">
+        </label>
+        <label>
+          备注
+          <textarea id="importRemarks" name="remarks" rows="3"></textarea>
+        </label>
+        <label class="checkbox-row">
+          <input id="autoOcrCheckbox" type="checkbox" checked>
+          导入后继续配置 OCR
+        </label>
+        <p class="dialog-note">本页关闭不会导入资料；完成资料信息后进入扫描规则和 OCR 模型选择，特殊格式会先转换为 PDF</p>
+        <div class="dialog-actions">
+          <button id="cancelImportButton" value="cancel" hidden>取消</button>
+          <button id="confirmImportButton" value="default" class="primary-button">下一步</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="documentConverterDialog" class="import-dialog converter-dialog">
+      <form id="documentConverterForm" method="dialog">
+        <button id="closeDocumentConverterButton" class="dialog-close-button" type="button" aria-label="关闭转换能力准备" title="关闭转换能力准备">×</button>
+        <div>
+          <h2>准备文档转换能力</h2>
+          <p>检测到 Word、EPUB 或其他特殊格式，请先准备转换能力包并转换为 PDF</p>
+        </div>
+        <div id="documentConverterFileSummary" class="import-file-summary">尚未选择文件</div>
+        <div id="documentConverterDialogProgress" class="operation-log">正在读取本地转换能力</div>
+        <div id="documentConverterDialogList" class="ocr-package-card-grid"></div>
+        <p class="dialog-note">转换能力支持国内镜像下载、国外源下载和离线能力包导入?关闭本窗口不会导入这些文件</p>
+        <div class="dialog-actions split-actions">
+          <button id="cancelDocumentConverterButton" type="button">关闭</button>
+          <div>
+            <button id="continueDocumentConverterButton" value="default" class="primary-button">下一步</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="scanRulesDialog" class="scan-rules-dialog">
+      <form id="scanRulesForm" method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <h2>扫描规则</h2>
+            <p>普通拖拽为识别区；按住排除键拖拽为排除区，右键可删除或设置方向</p>
+          </div>
+          <label class="checkbox-row compact-check">
+            <input id="scanRulesEnabled" type="checkbox">
+            启用规则
+          </label>
+        </div>
+
+        <div class="rules-workbench">
+          <aside class="rule-groups-panel">
+            <div class="rule-panel-heading">
+              <div>
+                <h3>规则组</h3>
+                <p>默认规则不占用用户规则组</p>
+              </div>
+              <button id="addScanRuleProfileButton" type="button">新增</button>
+            </div>
+            <select id="scanRuleProfileSelect" hidden></select>
+            <div id="scanRuleProfileList" class="rule-profile-list"></div>
+            <div class="rule-group-toolbar">
+              <button id="copyScanRuleProfileButton" type="button">复制</button>
+              <button id="deleteScanRuleProfileButton" type="button" class="danger-button">删除</button>
+            </div>
+            <div class="rule-template-toolbar">
+              <button id="exportScanRuleTemplateButton" type="button">另存为模板</button>
+              <button id="importScanRuleTemplateButton" type="button">导入模板</button>
+            </div>
+          </aside>
+
+          <section class="rule-canvas-section">
+            <div class="rule-canvas-toolbar">
+              <button id="smartRuleButton" type="button">智能默认</button>
+              <button id="clearRegionsButton" type="button">清空框选</button>
+              <div class="rule-page-controls">
+                <button id="rulePreviewPrevPage" type="button">上一页</button>
+                <input id="rulePreviewPageInput" type="number" min="1" value="1" aria-label="预览页码">
+                <span id="rulePreviewPageCount">/ 1</span>
+                <button id="rulePreviewNextPage" type="button">下一页</button>
+                <button id="rulePreviewZoomReset" type="button">100%</button>
+              </div>
+              <span id="ruleModifierHint" class="toolbar-hint">拖拽：识别区；Ctrl + 拖拽：排除区</span>
+            </div>
+            <div id="ruleCanvas" class="rule-canvas" aria-label="扫描区域框选预览"></div>
+          </section>
+
+          <aside class="rule-inspector-panel">
+            <section class="rule-inspector-section">
+              <div class="rule-panel-heading compact">
+                <h3>当前规则</h3>
+              </div>
+              <div class="rule-apply-bar">
+                <button id="applyScanRuleProfileButton" type="button" class="primary-button">应用规则</button>
+                <button id="unapplyScanRuleProfileButton" type="button">取消应用</button>
+              </div>
+              <p id="scanRuleApplyStatus" class="rule-apply-status">当前规则尚未应用到页面</p>
+              <label>
+                名称
+                <input id="scanRuleName" placeholder="例如：正文双栏">
+              </label>
+              <div class="rule-inline-grid">
+                <label>
+                  颜色
+                  <input id="scanRuleColor" type="color" value="#0f6cbd">
+                </label>
+                <label>
+                  处理方式
+                  <select id="scanRuleAction">
+                    <option value="scan">识别这些页</option>
+                    <option value="skip">跳过这些页</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                应用页码
+                <select id="scanRuleScope">
+                  <option value="all">全部页面</option>
+                  <option value="current">当前页</option>
+                  <option value="range">指定页码</option>
+                  <option value="odd">奇数页</option>
+                  <option value="even">偶数页</option>
+                  <option value="periodic">固定间隔</option>
+                </select>
+              </label>
+              <label id="scanRuleRangesField">
+                页码范围
+                <input id="scanRuleRanges" placeholder="例如：1-20,35,40-50">
+              </label>
+              <div id="scanRulePeriodFields" class="rule-inline-grid">
+                <label>
+                  起始页
+                  <input id="scanRulePeriodStart" type="number" min="1" value="1">
+                </label>
+                <label>
+                  间隔
+                  <input id="scanRulePeriodStep" type="number" min="1" value="2">
+                </label>
+              </div>
+              <label>
+                文字方向组合
+                <select id="scanRuleDirection">
+                  <option value="vertical-ttb-rtl">先从上至下，再从右至左</option>
+                  <option value="vertical-ttb-ltr">先从上至下，再从左至右</option>
+                  <option value="vertical-btt-rtl">先从下至上，再从右至左</option>
+                  <option value="vertical-btt-ltr">先从下至上，再从左至右</option>
+                  <option value="horizontal-ltr-ttb">先从左至右，再从上至下</option>
+                  <option value="horizontal-rtl-ttb">先从右至左，再从上至下</option>
+                  <option value="horizontal-ltr-btt">先从左至右，再从下至上</option>
+                  <option value="horizontal-rtl-btt">先从右至左，再从下至上</option>
+                </select>
+              </label>
+            </section>
+            <section class="rule-inspector-section region-summary-section">
+              <div class="rule-panel-heading compact">
+                <h3>图层与区域</h3>
+                <p>区域操作集中在画布右键</p>
+              </div>
+              <div id="scanRegionList" class="scan-region-list"></div>
+            </section>
+          </aside>
+        </div>
+
+        <section class="rule-page-overview-dock">
+          <div class="rule-panel-heading compact">
+            <h3>页面总览</h3>
+            <div class="rule-page-overview-tools">
+              <select id="rulePageFilter" class="rule-page-filter" aria-label="页面总览筛选">
+                <option value="all">全部页面</option>
+                <option value="active">当前规则组</option>
+                <option value="default">默认规则页</option>
+                <option value="skip">跳过页</option>
+              </select>
+              <input id="rulePageSearch" class="rule-page-search" placeholder="搜索页码，例如 12">
+            </div>
+          </div>
+          <div id="rulePageOverview" class="rule-page-overview"></div>
+        </section>
+
+        <div class="dialog-actions">
+          <button id="cancelScanRulesButton" type="button">关闭</button>
+          <button id="saveScanRulesButton" value="default" class="primary-button">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="ocrProfileDialog" class="import-dialog ocr-profile-dialog">
+      <form id="ocrProfileForm" method="dialog">
+        <div>
+          <h2>选择本次 OCR 方案</h2>
+          <p>先选择 OCR 模型，再选择本次更重视效率、平衡还是精确；每个模型只显示为一个能力</p>
+        </div>
+        <div class="ocr-mode-switch segmented" role="tablist" aria-label="OCR 运行模式">
+          <button type="button" data-ocr-mode="efficiency">效率</button>
+          <button type="button" data-ocr-mode="balanced" class="active">平衡</button>
+          <button type="button" data-ocr-mode="precision">精确</button>
+        </div>
+        <div id="ocrProfileNotice" class="operation-log">正在读取本地识别能力</div>
+        <div id="ocrProfileList" class="ocr-profile-list"></div>
+        <section class="local-model-picker">
+          <button id="toggleLocalOcrModelsButton" type="button">选择本地存储模型</button>
+          <div id="localOcrModelList" class="local-model-list" hidden></div>
+        </section>
+        <div class="dialog-actions split-actions">
+          <button id="manageOcrPackagesButton" type="button">导入离线能力包</button>
+          <div>
+            <button id="cancelOcrProfileButton" type="button">返回上一步</button>
+            <button id="startOcrProfileButton" value="default" class="primary-button">开始 OCR</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="trainingDialog" class="training-dialog">
+      <form id="trainingForm" method="dialog">
+        <div class="training-dialog-header">
+          <div>
+            <h2>训练与数据集</h2>
+            <p>校对时收集“截图 + 正确文字”，提交后在后台训练?训练期间可以继续采集，但不能重复提交训练</p>
+          </div>
+          <div class="training-window-actions">
+            <button id="minimizeTrainingButton" type="button" aria-label="缩小训练窗口" title="缩小训练窗口">－</button>
+            <button id="closeTrainingButton" class="dialog-close-button" type="button" aria-label="关闭训练与数据集" title="关闭训练与数据集">×</button>
+          </div>
+        </div>
+
+        <div id="trainingEnvironmentNotice" class="training-env-notice" hidden>
+          <strong>训练环境不可用</strong>
+          <span>需要先导入或下载训练能力包，并通过本地验证</span>
+          <div>
+            <button id="trainingNoticeInstallButton" type="button">下载训练能力包</button>
+            <button id="trainingNoticeImportButton" type="button">导入离线训练包</button>
+            <button id="trainingNoticeSettingsButton" type="button">去设置查看</button>
+          </div>
+        </div>
+
+        <div class="training-console-grid">
+          <aside class="training-sidebar">
+            <div class="training-panel-title">
+              <strong>训练集</strong>
+              <button id="newDatasetButton" type="button">新建</button>
+            </div>
+            <select id="trainingDatasetSelect" aria-label="训练集"></select>
+            <label class="training-name-field">
+              训练集名称
+              <input id="trainingDatasetName" autocomplete="off">
+            </label>
+            <div class="training-actions-vertical">
+              <button id="saveDatasetButton" type="button">保存训练集</button>
+              <button id="importDatasetButton" type="button">导入训练集</button>
+              <button id="exportDatasetButton" type="button">导出训练集</button>
+              <button id="openTrainingFolderButton" type="button">打开本地训练目录</button>
+            </div>
+            <div id="trainingTaskStatus" class="operation-log">训练任务空闲</div>
+          </aside>
+
+          <section class="training-samples-panel">
+            <div class="training-samples-toolbar">
+              <div>
+                <strong id="trainingSampleCount">0 条样本</strong>
+                <span>每条样本只能有一张截图和一段对应文字</span>
+              </div>
+              <button id="addTrainingSampleButton" type="button" class="primary-button">新增条目</button>
+            </div>
+            <div class="training-warning">
+              推荐只截一行或一列文字；如果是多行、多列，右侧文字必须按原图真实阅读顺序逐字对应
+            </div>
+            <div id="trainingSampleList" class="training-sample-list"></div>
+          </section>
+
+          <aside class="training-submit-panel">
+            <div class="training-panel-title">
+              <strong>提交训练</strong>
+            </div>
+            <label>
+              模型名称
+              <input id="trainingModelName" autocomplete="off" placeholder="例如 赣州府志专用识别模型">
+            </label>
+            <label>
+              训练基底
+              <select id="trainingBaseModelSelect">
+                <option value="paddleocr-rec">PaddleOCR 高精度文字识别</option>
+              </select>
+            </label>
+            <div id="trainingBaseModelHint" class="training-base-hint">优先使用适合文字识别微调的基底模型</div>
+            <button id="backupSelectedTrainingModelButton" type="button">备份所选模型</button>
+            <label>
+              能力说明
+              <textarea id="trainingModelDescription" rows="2" placeholder="例如：赣州府志刻本字形微调，适合相似地方志"></textarea>
+            </label>
+            <label>
+              适用资料
+              <input id="trainingModelApplicableTo" autocomplete="off" placeholder="例如 同一刻本、同一字体、相似扫描来源">
+            </label>
+            <label>
+              备注
+              <textarea id="trainingModelNotes" rows="2" placeholder="可记录样本来源、训练目的或注意事项"></textarea>
+            </label>
+            <label>
+              训练完成后
+              <select id="trainingResultAction">
+                <option value="save-as">另存为新模型</option>
+                <option value="replace">替换当前模型（自动备份）</option>
+              </select>
+            </label>
+            <div class="training-progress-card">
+              <div class="training-progress-row">
+                <span id="trainingProgressMessage">等待提交</span>
+                <b id="trainingProgressPercent">0%</b>
+              </div>
+              <div class="operation-progress-track" aria-hidden="true">
+                <div id="trainingProgressBar"></div>
+              </div>
+            </div>
+            <button id="submitTrainingButton" type="button" class="primary-button">提交并后台训练</button>
+            <button id="cancelTrainingTaskButton" type="button" class="danger-button">取消训练</button>
+            <button id="importTrainedModelButton" type="button">导入训练模型包</button>
+            <div id="trainedModelList" class="trained-model-list"></div>
+            <div class="training-panel-title">
+              <strong>模型备份</strong>
+            </div>
+            <div id="trainingBackupList" class="trained-model-list"></div>
+          </aside>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="ocrIssuesDialog" class="import-dialog">
+      <form id="ocrIssuesForm" method="dialog">
+        <div>
+          <h2>页状态</h2>
+          <p>失败页和低置信页会保留记录，可跳转检查，也可只重试指定页</p>
+        </div>
+        <label>
+          重试页码
+          <input id="retryPageRanges" name="retryPageRanges" autocomplete="off" placeholder="例如 12, 20-25">
+        </label>
+        <div id="ocrIssuesList" class="ocr-issues-list"></div>
+        <div class="dialog-actions split-actions">
+          <button id="retryPageRangesButton" type="button">重试指定页</button>
+          <div>
+            <button id="closeOcrIssuesButton" type="button">关闭</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="documentDialog" class="import-dialog">
+      <form id="documentForm" method="dialog">
+        <div>
+          <h2>资料信息</h2>
+          <p>修改书名、作者等信息会同步更新资料列表和检索结果?删除只会移除本软件资料库中的副本和索引</p>
+        </div>
+        <label>
+          书名
+          <input id="documentTitle" name="title" autocomplete="off" required>
+        </label>
+        <label>
+          作者
+          <input id="documentAuthor" name="author" autocomplete="off">
+        </label>
+        <label>
+          朝代
+          <input id="documentDynasty" name="dynasty" autocomplete="off">
+        </label>
+        <label>
+          版本
+          <input id="documentVersion" name="version" autocomplete="off">
+        </label>
+        <label>
+          标签
+          <input id="documentTags" name="tags" autocomplete="off">
+        </label>
+        <label>
+          备注
+          <textarea id="documentRemarks" name="remarks" rows="3"></textarea>
+        </label>
+        <div class="dialog-actions split-actions">
+          <div>
+            <button id="cancelDocumentButton" type="button">取消</button>
+            <button id="saveDocumentButton" value="default" class="primary-button">保存</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="fileInfoDialog" class="import-dialog">
+      <form method="dialog">
+        <div>
+          <h2>文件信息</h2>
+          <p>这里显示原始 PDF 和软件内部副本位置，便于排查文件来源和存储位置</p>
+        </div>
+        <div id="fileInfoContent" class="file-info-content"></div>
+        <div class="dialog-actions split-actions">
+          <button id="showSourceFileButton" type="button">打开原文件位置</button>
+          <button id="showStoredFileButton" type="button">打开库内副本位置</button>
+          <div>
+            <button id="closeFileInfoButton" type="button">关闭</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="bookmarkDialog" class="import-dialog bookmark-dialog">
+      <form id="bookmarkForm" method="dialog">
+        <input id="bookmarkId" type="hidden">
+        <input id="bookmarkDocumentId" type="hidden">
+        <div>
+          <h2 id="bookmarkDialogTitle">添加书签</h2>
+          <p>书签只用于快速回到指定资料和页码，不参与全文检索</p>
+        </div>
+        <label>
+          <span>名称</span>
+          <input id="bookmarkName" type="text" maxlength="120" placeholder="例如：重点段落">
+        </label>
+        <label>
+          <span>页数</span>
+          <input id="bookmarkPageNumber" type="number" min="1" value="1">
+        </label>
+        <label>
+          <span>颜色</span>
+          <input id="bookmarkColor" type="color" value="#2563eb">
+        </label>
+        <label>
+          <span>备注</span>
+          <textarea id="bookmarkNotes" rows="4" maxlength="2000" placeholder="可记录校对说明或阅读心得"></textarea>
+        </label>
+        <div class="dialog-actions split-actions">
+          <span></span>
+          <div>
+            <button id="cancelBookmarkButton" type="button">取消</button>
+            <button class="primary-button" type="submit">保存书签</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="settingsLeaveDialog" class="import-dialog settings-leave-dialog">
+      <form method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <h2>未保存的设置</h2>
+            <p>离开设置前，请选择保存、放弃或继续编辑</p>
+          </div>
+        </div>
+        <div id="settingsLeaveSummary" class="settings-leave-summary">当前有未保存设置</div>
+        <div class="dialog-actions split-actions">
+          <button id="settingsLeaveStayButton" type="button">继续编辑</button>
+          <div>
+            <button id="settingsLeaveDiscardButton" type="button">不保存离开</button>
+            <button id="settingsLeaveSaveButton" class="primary-button" type="button">保存并离开</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="updatePromptDialog" class="import-dialog update-prompt-dialog">
+      <form method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <h2>发现可更新内容</h2>
+            <p>更新只会替换程序或能力包，不会删除本地文献、索引、训练集和模型</p>
+          </div>
+        </div>
+        <div id="updatePromptList" class="update-prompt-list"></div>
+        <div class="dialog-actions split-actions">
+          <button id="updatePromptLaterButton" type="button">取消</button>
+          <div>
+            <button id="updatePromptSkipAllButton" type="button">跳过这些版本</button>
+            <button id="updatePromptInstallAllButton" class="primary-button" type="button">确认更新</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" hidden></div>
+    <div id="documentContextMenu" class="context-menu" hidden></div>
+    <div id="bookmarkContextMenu" class="context-menu" hidden></div>
+    <div id="immersiveContextMenu" class="context-menu" hidden></div>
+    <div id="scanRegionContextMenu" class="context-menu region-context-menu" hidden></div>
+    <div id="scanRuleProfileContextMenu" class="context-menu rule-profile-context-menu" hidden></div>
+    <div id="ruleInfoTooltip" class="rule-info-tooltip" hidden></div>
+    <script src="./renderer.js"></script>
+  </body>
+</html>

@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('scrutario', {
     check: (options = {}) => ipcRenderer.invoke('appUpdates:check', options),
     checkAll: (options = {}) => ipcRenderer.invoke('appUpdates:checkAll', options),
     download: () => ipcRenderer.invoke('appUpdates:download'),
+    cancel: () => ipcRenderer.invoke('appUpdates:cancel'),
     install: () => ipcRenderer.invoke('appUpdates:install'),
     skip: (payload) => ipcRenderer.invoke('appUpdates:skip', payload),
     installCapability: (updateId) => ipcRenderer.invoke('appUpdates:installCapability', updateId),

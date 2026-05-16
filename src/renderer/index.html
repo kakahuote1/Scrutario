@@ -334,7 +334,7 @@
                   <div id="themeStateLabel" class="operation-log">当前：白天模式</div>
                 </section>
 
-                <section id="settingsUpdateCard" class="settings-card" hidden aria-hidden="true">
+                <section id="settingsUpdateCard" class="settings-card" data-settings-section="updates">
                   <div class="settings-card-title">
                     <div>
                       <div class="panel-title">软件更新</div>
@@ -342,9 +342,9 @@
                     </div>
                     <div class="settings-actions compact">
                       <button id="saveUpdateSettingsButton" type="button" hidden>保存更新设置</button>
-                      <button id="checkUpdatesButton" type="button" hidden>检查更新</button>
-                      <button id="downloadUpdateButton" type="button" disabled>下载更新</button>
-                      <button id="installUpdateButton" type="button" disabled>重启安装</button>
+                      <button id="checkUpdatesButton" type="button">立即检查</button>
+                      <button id="downloadUpdateButton" type="button" disabled hidden>下载更新</button>
+                      <button id="installUpdateButton" type="button" disabled hidden>重启安装</button>
                     </div>
                   </div>
                   <div class="update-settings-grid">
@@ -352,15 +352,15 @@
                       <span>自动检查</span>
                       <input id="updateEnabled" type="checkbox">
                     </label>
-                    <label>
+                    <label hidden>
                       <span>GitHub Owner</span>
                       <input id="updateOwner" autocomplete="off" placeholder="例如 yourname">
                     </label>
-                    <label>
+                    <label hidden>
                       <span>GitHub Repo</span>
                       <input id="updateRepo" autocomplete="off" placeholder="例如 Scrutario">
                     </label>
-                    <label>
+                    <label hidden>
                       <span>更新通道</span>
                       <input id="updateChannel" autocomplete="off" value="latest">
                     </label>
@@ -477,6 +477,7 @@
       <div class="operation-progress-track" aria-hidden="true">
         <div id="operationProgressBar"></div>
       </div>
+      <button id="operationProgressCancelButton" class="operation-progress-cancel" type="button" hidden>取消</button>
     </div>
 
     <dialog id="importDialog" class="import-dialog">
@@ -974,8 +975,8 @@
         <div class="dialog-actions split-actions">
           <button id="updatePromptLaterButton" type="button">取消</button>
           <div>
-            <button id="updatePromptSkipAllButton" type="button">跳过这些版本</button>
-            <button id="updatePromptInstallAllButton" class="primary-button" type="button">确认更新</button>
+            <button id="updatePromptSkipAllButton" type="button">跳过该版本</button>
+            <button id="updatePromptInstallAllButton" class="primary-button" type="button">确认下载</button>
           </div>
         </div>
       </form>

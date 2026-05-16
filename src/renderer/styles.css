@@ -3142,25 +3142,36 @@ body:has(dialog.ocr-profile-dialog[open]) #pdfFrame {
   height: 20px;
 }
 
+.update-prompt-dialog {
+  width: min(1120px, calc(100vw - 64px));
+  max-width: calc(100vw - 64px);
+  overflow: hidden;
+}
+
 .update-prompt-dialog form {
-  width: min(760px, calc(100vw - 48px));
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 .update-prompt-list {
   display: grid;
   gap: 10px;
-  max-height: min(52vh, 520px);
-  overflow: auto;
+  max-height: min(70vh, 720px);
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .update-prompt-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   align-items: center;
   padding: 14px;
   border: 1px solid var(--line);
   background: var(--panel);
+  min-width: 0;
 }
 
 .update-prompt-meta {
@@ -3177,12 +3188,23 @@ body:has(dialog.ocr-profile-dialog[open]) #pdfFrame {
 .update-prompt-meta span {
   color: var(--muted);
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
-.update-prompt-actions {
-  display: flex;
+.update-prompt-release-notes {
+  display: grid;
   gap: 8px;
-  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel-subtle);
+}
+
+.update-prompt-release-notes p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  line-height: 1.55;
 }
 
 @media (max-width: 1180px) {
@@ -6316,6 +6338,12 @@ button {
   transition: width 180ms ease;
 }
 
+.operation-progress-cancel {
+  margin-top: 12px;
+  width: 100%;
+  justify-content: center;
+}
+
 .operation-progress-popup.is-indeterminate .operation-progress-track div {
   width: 42%;
   animation: progress-slide 1.1s ease-in-out infinite;
@@ -7072,25 +7100,26 @@ body.theme-dark .reading-view mark.search-hit {
   top: 0;
   z-index: 5;
   display: grid;
-  grid-template-columns: repeat(8, minmax(92px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 6px;
   margin: 12px 0;
-  padding: 6px;
+  padding: 5px;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 92%, var(--bg));
   backdrop-filter: blur(12px);
+  overflow: hidden;
 }
 
 .settings-module-nav button {
   min-width: 0;
-  min-height: 46px;
+  min-height: 42px;
   border: 0;
   background: transparent;
   color: var(--text-muted);
   display: grid;
   place-items: center;
-  gap: 3px;
-  padding: 5px 4px;
+  gap: 2px;
+  padding: 4px 1px;
   transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
 }
 
@@ -7110,8 +7139,8 @@ body.theme-dark .reading-view mark.search-hit {
 }
 
 .settings-module-nav svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -7120,15 +7149,13 @@ body.theme-dark .reading-view mark.search-hit {
 }
 
 .settings-module-nav span {
-  font-size: 12px;
+  max-width: 100%;
+  font-size: 10.5px;
   font-weight: 800;
   line-height: 1;
-}
-
-@media (max-width: 1320px) {
-  .settings-module-nav {
-    grid-template-columns: repeat(4, minmax(92px, 1fr));
-  }
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .rail-theme-toggle {

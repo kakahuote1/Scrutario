@@ -63,7 +63,8 @@
       "src/**/*",
       "package.json",
       "build/icon.ico",
-      "build/icon.png"
+      "build/icon.png",
+      "build/splash.svg"
     ],
     "asarUnpack": [
       "node_modules/7zip-bin/**"
@@ -77,6 +78,10 @@
       {
         "from": "build/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "build/splash.svg",
+        "to": "splash.svg"
       },
       {
         "from": "third-party-licenses",

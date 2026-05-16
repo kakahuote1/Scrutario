@@ -415,6 +415,7 @@ const els = {
   operationProgressMessage: document.querySelector('#operationProgressMessage'),
   operationProgressPercent: document.querySelector('#operationProgressPercent'),
   operationProgressBar: document.querySelector('#operationProgressBar'),
+  operationProgressCancelButton: document.querySelector('#operationProgressCancelButton'),
   openDataFolderButton: document.querySelector('#openDataFolderButton'),
   openOcrPackageDirButton: document.querySelector('#openOcrPackageDirButton'),
   openOcrDownloadDirButton: document.querySelector('#openOcrDownloadDirButton'),
@@ -690,6 +691,7 @@ function setupSettingsSectionTabs() {
     ['ocr', 'OCR', 'M5 17h14M7 7h10M8 7v10m8-10v10M4 17h16'],
     ['converter', '转换', 'M6 4h8l4 4v12H6zM14 4v5h5M8 13h8M8 16h6'],
     ['training', '训练', 'M6 5h12v14H6zM9 9h6M9 13h4M9 17h6'],
+    ['updates', '更新', 'M12 5v4l3 3M12 9l-3 3M4 12a8 8 0 0 1 13-6M20 12a8 8 0 0 1-13 6'],
     ['models', '模型', 'M5 8h14M7 8v10h10V8M9 12h6M9 15h4'],
     ['library', '资料包', 'M4 7h6l2 2h8v10H4zM7 13h10'],
     ['storage', '存储', 'M5 7c0-2 14-2 14 0v10c0 2-14 2-14 0zM5 7c0 2 14 2 14 0M5 12c0 2 14 2 14 0'],
@@ -766,6 +768,10 @@ function showError(error, fallback) {
   showToast(friendlyError(error, fallback));
 }
 
+function isUpdateCancelledError(error) {
+  return /取消|cancel/i.test(String(error?.message || error || ''));
+}
+
 function progressPercentFromPayload(payload = {}) {
   const explicit = Number(payload.percent);
   if (Number.isFinite(explicit)) return Math.max(0, Math.min(100, Math.round(explicit)));
@@ -800,9 +806,10 @@ function hideOperationProgressPopup() {
     }
   }
   popup.hidden = true;
+  if (els.operationProgressCancelButton) els.operationProgressCancelButton.hidden = true;
 }
 
-function setOperationProgress({ title = '正在处理', message = '', percent = null, active = true, done = false } = {}) {
+function setOperationProgress({ title = '正在处理', message = '', percent = null, active = true, done = false, cancelable = false, cancelLabel = '取消' } = {}) {
   if (!els.operationProgressPopup) return;
   clearTimeout(state.operationProgressTimer);
   const value = Number.isFinite(Number(percent)) ? Math.max(0, Math.min(100, Math.round(Number(percent)))) : null;
@@ -812,6 +819,10 @@ function setOperationProgress({ title = '正在处理', message = '', percent = 
   els.operationProgressBar.style.width = `${value === null ? 35 : value}%`;
   els.operationProgressPopup.classList.toggle('is-indeterminate', value === null && active && !done);
   els.operationProgressPopup.classList.toggle('is-done', done);
+  if (els.operationProgressCancelButton) {
+    els.operationProgressCancelButton.hidden = !cancelable || done || !active;
+    els.operationProgressCancelButton.textContent = cancelLabel;
+  }
   showOperationProgressPopup();
   if (done || !active) {
     state.operationProgressTimer = setTimeout(() => {
@@ -846,8 +857,11 @@ function renderAppUpdateState(snapshot = {}) {
   const message = updateState.message || '尚未检查更新';
   const version = updateState.updateInfo?.version ? ` · ${updateState.updateInfo.version}` : '';
   if (els.updateStatus) {
-    els.updateStatus.textContent = `${message}${version}`;
+    els.updateStatus.textContent = config.enabled === false ? '自动检测更新已关闭' : `${message}${version}`;
     els.updateStatus.dataset.status = status;
+  }
+  if (els.checkUpdatesButton) {
+    els.checkUpdatesButton.disabled = config.enabled === false;
   }
   if (els.downloadUpdateButton) {
     els.downloadUpdateButton.disabled = !(status === 'available' || status === 'downloading');
@@ -895,26 +909,7 @@ function renderUpdatePromptList() {
     const current = item.installed === false ? '未安装' : `当前 ${item.currentVersion || '未知'}`;
     detail.textContent = `${current} → ${item.version || '新版'}`;
     meta.append(title, detail);
-    const notes = String(item.notes || '').replace(/\s+/g, ' ').trim();
-    if (notes) {
-      const note = document.createElement('span');
-      note.className = 'update-prompt-note';
-      note.textContent = notes.length > 120 ? `${notes.slice(0, 120)}...` : notes;
-      meta.append(note);
-    }
-    const actions = document.createElement('div');
-    actions.className = 'update-prompt-actions';
-    const install = document.createElement('button');
-    install.type = 'button';
-    install.className = 'primary-button';
-    install.textContent = item.type === 'app' ? '下载主程序' : (item.installed === false ? '安装能力包' : '更新能力包');
-    install.addEventListener('click', () => installSingleUpdate(item).catch((error) => showError(error, '更新失败')));
-    const skip = document.createElement('button');
-    skip.type = 'button';
-    skip.textContent = '跳过此版本';
-    skip.addEventListener('click', () => skipSingleUpdate(item).catch((error) => showError(error, '跳过版本失败')));
-    actions.append(install, skip);
-    row.append(meta, actions);
+    row.append(meta);
     els.updatePromptList.append(row);
   }
 }
@@ -979,6 +974,10 @@ async function saveAppUpdateSettings() {
 
 async function checkAppUpdates() {
   if (!window.scrutario?.appUpdates) return;
+  if (els.updateEnabled && !els.updateEnabled.checked) {
+    showToast('自动检测更新已关闭');
+    return;
+  }
   els.checkUpdatesButton.disabled = true;
   setOperationProgress({ title: '检查更新', message: '正在连接 GitHub Release', percent: 0 });
   try {
@@ -998,13 +997,14 @@ async function checkAppUpdates() {
 async function installSingleUpdate(item = {}) {
   if (!item.updateId) return;
   if (item.type === 'app') {
-    setOperationProgress({ title: '下载主程序更新', message: '正在检查并下载新版安装包', percent: 0 });
+    setOperationProgress({ title: '下载主程序更新', message: '正在检查并下载新版安装包', percent: 0, cancelable: true });
     await window.scrutario.appUpdates.check({ manual: true });
-    await window.scrutario.appUpdates.download();
+    const result = await window.scrutario.appUpdates.download();
+    if (result?.status === 'cancelled' || result?.state?.status === 'cancelled') return;
     showToast('主程序更新已下载，准备好后可重启安装');
     return;
   }
-  setOperationProgress({ title: '更新能力包', message: `正在更新 ${item.name || item.id}`, percent: 0 });
+  setOperationProgress({ title: '更新能力包', message: `正在更新 ${item.name || item.id}`, percent: 0, cancelable: true });
   const snapshot = await window.scrutario.appUpdates.installCapability(item.updateId);
   renderAppUpdateState(snapshot);
   showToast(`${item.name || '能力包'} 已更新`);
@@ -1021,15 +1021,39 @@ async function skipSingleUpdate(item = {}) {
 
 async function installAllAvailableUpdates() {
   const updates = [...(state.availableUpdates || [])];
-  for (const item of updates) {
-    await installSingleUpdate(item);
+  if (!updates.length) return;
+  if (els.updatePromptInstallAllButton) els.updatePromptInstallAllButton.disabled = true;
+  if (els.updatePromptSkipAllButton) els.updatePromptSkipAllButton.disabled = true;
+  try {
+    for (const item of updates) {
+      try {
+        await installSingleUpdate(item);
+      } catch (error) {
+        if (isUpdateCancelledError(error)) {
+          setOperationProgress({ title: '下载更新', message: '更新下载已取消', percent: 100, done: true });
+          break;
+        }
+        throw error;
+      }
+    }
+  } finally {
+    if (els.updatePromptInstallAllButton) els.updatePromptInstallAllButton.disabled = false;
+    if (els.updatePromptSkipAllButton) els.updatePromptSkipAllButton.disabled = false;
   }
 }
 
 async function skipAllAvailableUpdates() {
   const updates = [...(state.availableUpdates || [])];
-  for (const item of updates) {
-    await skipSingleUpdate(item);
+  if (!updates.length) return;
+  if (els.updatePromptInstallAllButton) els.updatePromptInstallAllButton.disabled = true;
+  if (els.updatePromptSkipAllButton) els.updatePromptSkipAllButton.disabled = true;
+  try {
+    for (const item of updates) {
+      await skipSingleUpdate(item);
+    }
+  } finally {
+    if (els.updatePromptInstallAllButton) els.updatePromptInstallAllButton.disabled = false;
+    if (els.updatePromptSkipAllButton) els.updatePromptSkipAllButton.disabled = false;
   }
 }
 
@@ -1056,15 +1080,30 @@ async function tryInstallCapabilityFromGitHub(updateId, refreshAfterInstall) {
 async function downloadAppUpdate() {
   if (!window.scrutario?.appUpdates) return;
   els.downloadUpdateButton.disabled = true;
-  setOperationProgress({ title: '下载更新', message: '正在准备下载', percent: 0 });
+  setOperationProgress({ title: '下载更新', message: '正在准备下载', percent: 0, cancelable: true });
   try {
     const snapshot = await window.scrutario.appUpdates.download();
     renderAppUpdateState(snapshot);
+    if (snapshot?.status === 'cancelled' || snapshot?.state?.status === 'cancelled') return;
   } catch (error) {
     setOperationProgress({ title: '下载更新失败', message: friendlyError(error, '下载更新失败'), percent: 100, done: true });
     showError(error, '下载更新失败');
   } finally {
     els.downloadUpdateButton.disabled = false;
+  }
+}
+
+async function cancelUpdateDownload() {
+  if (!window.scrutario?.appUpdates?.cancel) return;
+  if (els.operationProgressCancelButton) els.operationProgressCancelButton.disabled = true;
+  try {
+    const snapshot = await window.scrutario.appUpdates.cancel();
+    renderAppUpdateState(snapshot);
+    setOperationProgress({ title: '下载更新', message: '更新下载已取消', percent: 100, done: true });
+  } catch (error) {
+    showError(error, '取消更新失败');
+  } finally {
+    if (els.operationProgressCancelButton) els.operationProgressCancelButton.disabled = false;
   }
 }
 
@@ -1082,12 +1121,13 @@ async function installAppUpdate() {
 window.scrutario?.appUpdates?.onProgress((payload = {}) => {
   renderAppUpdateState({ state: payload });
   const percent = Number.isFinite(payload.progress?.percent) ? payload.progress.percent : null;
-  const done = payload.status === 'downloaded' || payload.status === 'current' || payload.status === 'error';
+  const done = payload.status === 'downloaded' || payload.status === 'current' || payload.status === 'error' || payload.status === 'cancelled';
   setOperationProgress({
     title: payload.status === 'downloading' ? '下载更新' : '软件更新',
     message: payload.message || '正在处理更新',
     percent: done && percent === null ? 100 : percent,
-    done
+    done,
+    cancelable: payload.status === 'downloading'
   });
 });
 
@@ -8082,8 +8122,10 @@ els.settingsLeaveDialog?.addEventListener('cancel', (event) => {
 });
 els.themeToggleButton?.addEventListener('click', toggleTheme);
 els.saveUpdateSettingsButton?.addEventListener('click', saveAppUpdateSettings);
+els.updateEnabled?.addEventListener('change', saveAppUpdateSettings);
 els.checkUpdatesButton?.addEventListener('click', checkAppUpdates);
 els.downloadUpdateButton?.addEventListener('click', downloadAppUpdate);
+els.operationProgressCancelButton?.addEventListener('click', cancelUpdateDownload);
 els.installUpdateButton?.addEventListener('click', installAppUpdate);
 els.updatePromptLaterButton?.addEventListener('click', () => els.updatePromptDialog?.close());
 els.updatePromptSkipAllButton?.addEventListener('click', () => skipAllAvailableUpdates().catch((error) => showError(error, '跳过更新失败')));

@@ -91,7 +91,7 @@ async function main() {
   }
 
   const files = await fs.readdir(screenshotDir);
-  for (const name of ['reader.png', 'reader-fullscreen.png', 'reader-dark.png', 'library-context-menu.png', 'settings.png', 'settings-storage-logs.png', 'settings-updates.png', 'document-converter-dialog.png', 'import-dialog.png', 'layout-pdf-preview.png', 'scan-rules-dialog.png', 'scan-rules-region-menu.png', 'ocr-profile-dialog.png', 'training-dialog.png', 'sidebar-search.png', 'search-jump-highlight.png', 'sidebar-category.png']) {
+  for (const name of ['reader.png', 'reader-fullscreen.png', 'reader-dark.png', 'library-context-menu.png', 'settings.png', 'settings-storage-logs.png', 'settings-updates.png', 'update-prompt.png', 'document-converter-dialog.png', 'import-dialog.png', 'layout-pdf-preview.png', 'scan-rules-dialog.png', 'scan-rules-region-menu.png', 'ocr-profile-dialog.png', 'training-dialog.png', 'sidebar-search.png', 'search-jump-highlight.png', 'sidebar-category.png']) {
     if (!files.includes(name)) {
       throw new Error(`Missing screenshot: ${name}`);
     }

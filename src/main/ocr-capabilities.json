@@ -1,4 +1,4 @@
-[
+﻿[
   {
     "id": "umi-paddle",
     "name": "Umi Paddle 高精度",
@@ -46,7 +46,8 @@
         "chunkMaxPages": 6,
         "chunkDelayMs": 120
       }
-    ]
+    ],
+    "version": "0.1.0"
   },
   {
     "id": "rapidocr-onnx",
@@ -56,7 +57,12 @@
     "pythonEngine": "rapidocr",
     "installMode": "python",
     "pythonVersion": "3.11",
-    "pythonPackages": ["pymupdf", "pillow", "onnxruntime", "rapidocr"],
+    "pythonPackages": [
+      "pymupdf",
+      "pillow",
+      "onnxruntime",
+      "rapidocr"
+    ],
     "runtimeLabel": "软件托管运行时 + ONNXRuntime",
     "profiles": [
       {
@@ -112,7 +118,8 @@
         "chunkDelayMs": 80,
         "writingDirection": "vertical-rl"
       }
-    ]
+    ],
+    "version": "0.1.0"
   },
   {
     "id": "cnocr-cht-vertical",
@@ -122,7 +129,12 @@
     "pythonEngine": "cnocr",
     "installMode": "python",
     "pythonVersion": "3.11",
-    "pythonPackages": ["pymupdf", "pillow", "onnxruntime", "cnocr"],
+    "pythonPackages": [
+      "pymupdf",
+      "pillow",
+      "onnxruntime",
+      "cnocr"
+    ],
     "runtimeLabel": "Python + CnOCR/CnSTD",
     "profiles": [
       {
@@ -181,7 +193,8 @@
         "chunkDelayMs": 100,
         "writingDirection": "horizontal-ltr"
       }
-    ]
+    ],
+    "version": "0.1.0"
   },
   {
     "id": "paddle-suite",
@@ -191,7 +204,12 @@
     "pythonEngine": "paddleocr",
     "installMode": "python",
     "pythonVersion": "3.11",
-    "pythonPackages": ["pymupdf", "pillow", "paddlepaddle==3.2.0", "paddleocr"],
+    "pythonPackages": [
+      "pymupdf",
+      "pillow",
+      "paddlepaddle==3.2.0",
+      "paddleocr"
+    ],
     "runtimeLabel": "Python + PaddleOCR",
     "profiles": [
       {
@@ -253,7 +271,8 @@
         "chunkDelayMs": 200,
         "writingDirection": "horizontal-ltr"
       }
-    ]
+    ],
+    "version": "0.1.0"
   },
   {
     "id": "paddle-vl15",
@@ -263,7 +282,12 @@
     "pythonEngine": "paddle-vl",
     "installMode": "python",
     "pythonVersion": "3.11",
-    "pythonPackages": ["pymupdf", "pillow", "paddlepaddle==3.2.0", "paddleocr[doc-parser]"],
+    "pythonPackages": [
+      "pymupdf",
+      "pillow",
+      "paddlepaddle==3.2.0",
+      "paddleocr[doc-parser]"
+    ],
     "runtimeLabel": "Python + PaddleOCR-VL",
     "profiles": [
       {
@@ -317,6 +341,8 @@
         "chunkDelayMs": 250,
         "writingDirection": "horizontal-ltr"
       }
-    ]
+    ],
+    "version": "0.1.0"
   }
 ]
+

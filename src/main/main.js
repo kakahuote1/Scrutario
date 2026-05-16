@@ -140,6 +140,25 @@ function resolveStartupIconDataUri() {
   return '';
 }
 
+function resolveStartupAnimationSvgMarkup() {
+  const candidates = [
+    path.join(process.resourcesPath || '', 'splash.svg'),
+    path.join(process.resourcesPath || '', 'build', 'splash.svg'),
+    path.join(process.resourcesPath || '', 'app.asar.unpacked', 'build', 'splash.svg'),
+    path.join(__dirname, '..', '..', 'build', 'splash.svg')
+  ];
+  for (const candidate of candidates) {
+    if (!candidate || !fsSync.existsSync(candidate)) continue;
+    try {
+      const svg = fsSync.readFileSync(candidate, 'utf8').trim();
+      if (/^<svg[\s>]/i.test(svg)) return svg;
+    } catch {
+      // Try the next splash asset.
+    }
+  }
+  return '';
+}
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
@@ -292,6 +311,8 @@ async function clearOldLogFiles() {
 }
 
 let autoUpdaterConfigured = false;
+let updateDownloadAbortController = null;
+let updateDownloadCancelled = false;
 let appUpdateState = {
   status: 'idle',
   message: '尚未检查更新',
@@ -320,10 +341,10 @@ function defaultUpdateConfig() {
 function normalizeUpdateConfig(input = {}) {
   const defaults = defaultUpdateConfig();
   return {
-    enabled: Boolean(defaults.enabled),
-    owner: String(defaults.owner).trim(),
-    repo: String(defaults.repo).trim(),
-    channel: String(defaults.channel || 'latest').trim() || 'latest',
+    enabled: input.enabled === undefined ? Boolean(defaults.enabled) : Boolean(input.enabled),
+    owner: String(input.owner || defaults.owner).trim(),
+    repo: String(input.repo || defaults.repo).trim(),
+    channel: String(input.channel || defaults.channel || 'latest').trim() || 'latest',
     autoDownload: Boolean(input.autoDownload ?? defaults.autoDownload),
     checkIntervalMinutes: defaults.checkIntervalMinutes,
     skipped: {
@@ -374,6 +395,35 @@ function updatePackageKey(kind, id) {
 
 function normalizeReleaseVersion(value = '') {
   return String(value || '').trim().replace(/^v/i, '') || '';
+}
+
+function looksLikePackageVersion(value = '') {
+  return /^v?\d+(?:\.\d+){1,2}(?:[-+][0-9A-Za-z.-]+)?$/.test(String(value || '').trim());
+}
+
+function installedPackageVersion(value = '') {
+  const normalized = normalizeReleaseVersion(value);
+  if (!normalized || /^(unknown|未知|null|undefined|n\/a|na)$/i.test(normalized) || !looksLikePackageVersion(normalized)) {
+    return app.getVersion();
+  }
+  return normalized;
+}
+
+function beginUpdateDownloadSession() {
+  if (updateDownloadAbortController) updateDownloadAbortController.abort();
+  updateDownloadCancelled = false;
+  updateDownloadAbortController = new AbortController();
+  return updateDownloadAbortController;
+}
+
+function endUpdateDownloadSession(controller) {
+  if (controller && updateDownloadAbortController === controller) updateDownloadAbortController = null;
+}
+
+function assertUpdateDownloadActive() {
+  if (updateDownloadCancelled || updateDownloadAbortController?.signal?.aborted) {
+    throw new Error('更新下载已取消');
+  }
 }
 
 function parseComparableVersion(value = '') {
@@ -543,6 +593,42 @@ async function writePackageUpdateMeta(packageDir, payload) {
   }, null, 2)}\n`, 'utf8').catch(() => {});
 }
 
+async function ensureInstalledPackageUpdateMeta(packageDir, payload = {}) {
+  if (!packageDir) return;
+  const current = await readPackageUpdateMeta(packageDir);
+  if (looksLikePackageVersion(current.version)) return;
+  await writePackageUpdateMeta(packageDir, {
+    ...payload,
+    version: app.getVersion(),
+    source: current.source || 'bundled'
+  });
+}
+
+async function ensureCurrentPackageVersionMeta() {
+  const tasks = [];
+  if (ocrPackageManager) {
+    const packages = await ocrPackageManager.list().catch(() => []);
+    for (const info of packages) {
+      if (!info.installed || !info.packageDir) continue;
+      tasks.push(ensureInstalledPackageUpdateMeta(info.packageDir, { kind: 'ocr', id: info.id }));
+    }
+  }
+  if (documentConverterManager) {
+    const info = await documentConverterManager.getInstalledInfo().catch(() => null);
+    if (info?.installed && info.packageDir) {
+      tasks.push(ensureInstalledPackageUpdateMeta(info.packageDir, { kind: 'converter', id: 'document-layout-suite' }));
+    }
+  }
+  if (trainingManager) {
+    const packages = await trainingManager.listTrainingPackages().catch(() => []);
+    for (const info of packages) {
+      if (!info.installed || !info.packageDir) continue;
+      tasks.push(ensureInstalledPackageUpdateMeta(info.packageDir, { kind: 'training', id: 'paddleocr-rec-training' }));
+    }
+  }
+  await Promise.all(tasks);
+}
+
 async function getCurrentCapabilityPackageInfo(kind, id) {
   if (kind === 'ocr') {
     const info = await ocrPackageManager.getInstalledInfo(id);
@@ -552,7 +638,7 @@ async function getCurrentCapabilityPackageInfo(kind, id) {
       kind,
       name: info.name || id,
       installed: Boolean(info.installed),
-      currentVersion: meta.version || info.version || '',
+      currentVersion: info.installed ? installedPackageVersion(meta.version || info.version) : '',
       packageDir: info.installed ? info.packageDir : ''
     };
   }
@@ -564,7 +650,7 @@ async function getCurrentCapabilityPackageInfo(kind, id) {
       kind,
       name: info.name || '文档转换能力',
       installed: Boolean(info.installed),
-      currentVersion: meta.version || info.version || '',
+      currentVersion: info.installed ? installedPackageVersion(meta.version || info.version) : '',
       packageDir: info.installed ? info.packageDir : ''
     };
   }
@@ -576,7 +662,7 @@ async function getCurrentCapabilityPackageInfo(kind, id) {
       kind,
       name: info.name || '训练能力包',
       installed: Boolean(info.installed),
-      currentVersion: meta.version || info.verifiedAt || '',
+      currentVersion: info.installed ? installedPackageVersion(meta.version || info.version) : '',
       packageDir: info.installed ? info.packageDir : ''
     };
   }
@@ -690,16 +776,28 @@ async function skipUpdateVersion(updateId, version) {
 async function downloadGitHubAssetToCache(item, progressTitle = '能力包更新') {
   if (!item?.assetUrl) throw new Error('更新资产缺少下载地址');
   await fs.mkdir(updateCacheDir(), { recursive: true });
+  const controller = beginUpdateDownloadSession();
   const targetName = safeUpdateAssetName(`${item.kind}-${item.id}-${item.version}-${item.assetName || 'package'}`);
   const destination = path.join(updateCacheDir(), targetName);
   await fs.rm(destination, { force: true }).catch(() => {});
-  const response = await fetch(item.assetUrl, {
-    headers: {
-      'User-Agent': 'Scrutario-Updater',
-      Accept: 'application/octet-stream'
-    }
-  });
-  if (!response.ok) throw new Error(`${progressTitle} 下载失败：HTTP ${response.status}`);
+  let response;
+  try {
+    response = await fetch(item.assetUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Scrutario-Updater',
+        Accept: 'application/octet-stream'
+      }
+    });
+  } catch (error) {
+    endUpdateDownloadSession(controller);
+    if (updateDownloadCancelled || controller.signal.aborted) throw new Error('更新下载已取消');
+    throw error;
+  }
+  if (!response.ok) {
+    endUpdateDownloadSession(controller);
+    throw new Error(`${progressTitle} 下载失败：HTTP ${response.status}`);
+  }
   const total = Number(response.headers.get('content-length') || item.size || 0);
   const partPath = `${destination}.part`;
   await fs.rm(partPath, { force: true }).catch(() => {});
@@ -707,6 +805,7 @@ async function downloadGitHubAssetToCache(item, progressTitle = '能力包更新
   let downloaded = 0;
   try {
     for await (const chunk of response.body) {
+      assertUpdateDownloadActive();
       file.write(Buffer.from(chunk));
       downloaded += chunk.length;
       publishAppUpdateState({
@@ -715,9 +814,15 @@ async function downloadGitHubAssetToCache(item, progressTitle = '能力包更新
         progress: { percent: total ? Math.round(downloaded / total * 100) : null, downloaded, total }
       });
     }
+    assertUpdateDownloadActive();
   } finally {
     await new Promise((resolve) => file.end(resolve));
+    endUpdateDownloadSession(controller);
+    if (updateDownloadCancelled || controller.signal.aborted) {
+      await fs.rm(partPath, { force: true }).catch(() => {});
+    }
   }
+  if (updateDownloadCancelled || controller.signal.aborted) throw new Error('更新下载已取消');
   await fs.rename(partPath, destination);
   if (item.sha512) {
     const digest = crypto.createHash('sha512').update(await fs.readFile(destination)).digest('base64');
@@ -818,6 +923,10 @@ function setupAutoUpdater() {
     logInfo('app_update_downloaded', { version: info?.version || '' }).catch(() => {});
   });
   autoUpdater.on('error', (error) => {
+    if (updateDownloadCancelled) {
+      publishAppUpdateState({ status: 'cancelled', message: '更新下载已取消', progress: null, error: '' });
+      return;
+    }
     publishAppUpdateState({ status: 'error', message: '更新失败', error: error?.message || String(error) });
     logError('app_update_error', error).catch(() => {});
   });
@@ -879,6 +988,7 @@ async function checkForAppUpdates(options = {}) {
 }
 
 async function downloadAppUpdate() {
+  const controller = beginUpdateDownloadSession();
   const config = await readUpdateConfig();
   await configureAutoUpdaterFeed(config);
   if (!app.isPackaged) {
@@ -886,14 +996,37 @@ async function downloadAppUpdate() {
   }
   publishAppUpdateState({ status: 'downloading', message: '正在下载更新', error: '' });
   try {
-    const files = await autoUpdater.downloadUpdate();
     await logInfo('app_update_download_start');
+    const files = await autoUpdater.downloadUpdate();
+    assertUpdateDownloadActive();
     return { ok: true, files, ...(await appUpdateSnapshot()) };
   } catch (error) {
+    if (updateDownloadCancelled || controller.signal.aborted) {
+      publishAppUpdateState({ status: 'cancelled', message: '更新下载已取消', progress: null, error: '' });
+      await logInfo('app_update_download_cancelled').catch(() => {});
+      return { ok: false, status: 'cancelled', message: '更新下载已取消', ...(await appUpdateSnapshot()) };
+    }
     await logError('app_update_download_failed', error);
     publishAppUpdateState({ status: 'error', message: '下载更新失败', error: error?.message || String(error) });
     throw error;
+  } finally {
+    endUpdateDownloadSession(controller);
   }
+}
+
+async function cancelAppUpdateDownload() {
+  updateDownloadCancelled = true;
+  if (updateDownloadAbortController) updateDownloadAbortController.abort();
+  if (typeof autoUpdater.cancelDownload === 'function') {
+    try {
+      autoUpdater.cancelDownload();
+    } catch (error) {
+      await logError('app_update_cancel_download_failed', error).catch(() => {});
+    }
+  }
+  publishAppUpdateState({ status: 'cancelled', message: '更新下载已取消', progress: null, error: '' });
+  await logInfo('app_update_cancel_download').catch(() => {});
+  return { ok: true, ...(await appUpdateSnapshot()) };
 }
 
 async function installDownloadedAppUpdate() {
@@ -1255,6 +1388,50 @@ async function captureUiScreenshots() {
   await captureToFile(settingsUpdatesFilePath);
   captures.push(settingsUpdatesFilePath);
 
+  const updatePromptCaptured = await runScript('open update prompt capture', `
+    (() => {
+      state.availableUpdates = [
+        {
+          updateId: 'app',
+          type: 'app',
+          name: 'Scrutario',
+          currentVersion: '0.1.0',
+          version: '0.1.1',
+          installed: true,
+          notes: '更新说明：修复更新弹窗横向滚动、能力包版本误报和下载取消流程。这里故意放入较长文本，用来验证内容会自动换行并且不会出现横向滑块。'
+        },
+        {
+          updateId: 'ocr:umi-paddle',
+          type: 'package',
+          kind: 'ocr',
+          name: 'Umi Paddle 高精度',
+          currentVersion: '0.1.0',
+          version: '0.1.1',
+          installed: true
+        }
+      ];
+      renderUpdatePromptList();
+      document.querySelector('#updatePromptDialog')?.showModal();
+      const list = document.querySelector('#updatePromptList');
+      return Boolean(
+        document.querySelector('#updatePromptDialog')?.open
+        && document.querySelectorAll('.update-prompt-item').length === 2
+        && !document.querySelector('.update-prompt-release-notes')
+        && !document.querySelector('.update-prompt-actions')
+        && list
+        && list.scrollWidth <= list.clientWidth + 1
+      );
+    })();
+  `);
+  if (!updatePromptCaptured) {
+    throw new Error('Update prompt smoke failed.');
+  }
+  await wait(160);
+  const updatePromptFilePath = path.join(screenshotDir, 'update-prompt.png');
+  await captureToFile(updatePromptFilePath);
+  captures.push(updatePromptFilePath);
+  await runScript('close update prompt capture', `document.querySelector('#updatePromptDialog')?.close();`);
+
   const scanRulesDialogDarkCaptured = await runScript('open scan rules dark', `
     (async () => {
       setActivePage('reader');
@@ -1600,6 +1777,11 @@ async function runUiInteractionSmoke() {
       assert(document.querySelector('#railSearchCard')?.classList.contains('active'), 'search side card did not show');
       assert(!document.querySelector('#railCategoryCard')?.classList.contains('active'), 'category side card still occupies the rail in search mode');
       assert(document.querySelector('#documentList')?.hidden, 'search mode should not list existing documents');
+      setActivePage('settings');
+      setSettingsSection('updates');
+      await sleep(80);
+      assert(document.querySelector('#settingsUpdateCard')?.hidden === false, 'update settings section did not show');
+      assert(document.querySelector('#checkUpdatesButton') && !document.querySelector('#checkUpdatesButton').hidden, 'manual update check button is not visible');
       setActivePage('settings');
       setSettingsSection('keybinds');
       await sleep(80);
@@ -2340,18 +2522,24 @@ async function runNativeRuleMouseSmoke() {
 
 function startupPageUrl(title = 'Scrutario 正在启动', message = '正在准备本地资料库和能力目录，请稍候') {
   const iconSrc = resolveStartupIconDataUri();
+  const splashMarkup = resolveStartupAnimationSvgMarkup();
+  const splashVisual = splashMarkup
+    ? `<div class="startup-animation" aria-hidden="true">${splashMarkup}</div>`
+    : `<img class="startup-fallback-icon" src="${iconSrc}" alt="">`;
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
     <title>Scrutario</title>
     <style>
       body{margin:0;width:100vw;height:100vh;display:grid;place-items:center;background:#eef2f7;color:#111827;font-family:"Microsoft YaHei",system-ui,sans-serif}
       main{width:min(520px,calc(100vw - 48px));display:grid;gap:18px;justify-items:center;padding:34px;border:1px solid #d8e0eb;border-radius:14px;background:#fff;box-shadow:0 22px 54px rgba(15,23,42,.12)}
-      img{width:58px;height:58px;border-radius:12px}
+      .startup-animation{width:86px;height:86px;display:grid;place-items:center}
+      .startup-animation svg{width:86px;height:86px;display:block}
+      .startup-fallback-icon{width:58px;height:58px;border-radius:12px}
       h1{margin:0;font-size:22px}
       p{margin:0;color:#64748b;line-height:1.7;text-align:center}
       .bar{width:220px;height:4px;overflow:hidden;border-radius:999px;background:#dbe5f1}
       .bar span{display:block;width:42%;height:100%;border-radius:999px;background:#1d6fce;animation:move 1.1s ease-in-out infinite}
       @keyframes move{0%{transform:translateX(-110%)}100%{transform:translateX(250%)}}
-    </style></head><body><main><img src="${iconSrc}" alt=""><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><div class="bar"><span></span></div></main></body></html>`;
+    </style></head><body><main>${splashVisual}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><div class="bar"><span></span></div></main></body></html>`;
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }
 
@@ -2416,7 +2604,12 @@ function createWindow(options = {}) {
   });
 
   if (options.deferLoad) {
-    mainWindow.loadURL(startupPageUrl());
+    mainWindow.loadURL(startupPageUrl()).catch((error) => {
+      logError('startup_page_load_failed', error).catch(() => {});
+    });
+    if (!isSmokeRun || isScreenshotSmoke) {
+      mainWindow.show();
+    }
     return;
   }
 
@@ -2489,6 +2682,24 @@ function createWindow(options = {}) {
   }
 }
 
+function waitForStartupWindowPaint(timeoutMs = 220) {
+  if (!mainWindow || mainWindow.isDestroyed()) return Promise.resolve();
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.off('did-finish-load', finish);
+      }
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    mainWindow.webContents.once('did-finish-load', finish);
+  });
+}
+
 function openTrainingWindow() {
   if (trainingWindow && !trainingWindow.isDestroyed()) {
     if (trainingWindow.isMinimized()) trainingWindow.restore();
@@ -2557,6 +2768,7 @@ async function initialize() {
     installBundledPackage: app.isPackaged && process.env.SCRUTARIO_DISABLE_BUNDLED_TRAINING !== '1'
   });
   await trainingManager.init();
+  await ensureCurrentPackageVersionMeta();
   ocrService = new OcrRouterService(ocrPackageManager);
   await library.init();
   const recovered = await library.recoverInterruptedOcrTasks();
@@ -3251,6 +3463,7 @@ app.whenReady().then(async () => {
     scheduleSearchIndexMaintenance();
   } else {
     createWindow({ deferLoad: true });
+    await waitForStartupWindowPaint();
     try {
       await initialize();
       loadMainWindow();
@@ -3388,6 +3601,8 @@ ipcMain.handle('appUpdates:saveConfig', async (_event, config = {}) => {
 ipcMain.handle('appUpdates:check', async (_event, options = {}) => checkForAppUpdates(options));
 
 ipcMain.handle('appUpdates:download', async () => downloadAppUpdate());
+
+ipcMain.handle('appUpdates:cancel', async () => cancelAppUpdateDownload());
 
 ipcMain.handle('appUpdates:install', async () => installDownloadedAppUpdate());
 

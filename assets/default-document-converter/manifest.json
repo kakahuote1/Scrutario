@@ -3,7 +3,7 @@
   "engine": "builtin-text-pdf",
   "id": "document-layout-suite",
   "name": "Scrutario Built-in Document Converter",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "tools": [
     "Electron printToPDF",
     "Scrutario text extractors"

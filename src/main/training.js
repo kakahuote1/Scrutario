@@ -641,6 +641,7 @@ class TrainingManager {
       id: TRAINING_PACKAGE_ID,
       name: 'PaddleOCR 文字识别训练环境',
       description: '用于对 OCR 文字识别模型做本地微调?训练环境作为独立能力包管理，不要求用户配置 Python 或命令行?',
+      version: manifest.version || '',
       installed,
       verified: Boolean(installed && manifest.verifiedAt),
       packageDir: installed ? this.trainingPackageDir : '',

@@ -1,8 +1,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { TrainingManager } = require('../src/main/training');
-const { getSevenZipPath } = require('../src/main/ocr-packages');
+const { TrainingManager } = require('../out/main/training');
+const { getSevenZipPath } = require('../out/main/ocr-packages');
 
 const root = path.resolve('tmp', 'training-smoke');
 const packagePath = path.join(root, 'fixture.strain');

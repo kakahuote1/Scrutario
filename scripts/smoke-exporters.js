@@ -4,7 +4,7 @@ const {
   buildExportText,
   resolveExportFormat,
   safeFileStem
-} = require('../src/main/exporters');
+} = require('../out/main/exporters');
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

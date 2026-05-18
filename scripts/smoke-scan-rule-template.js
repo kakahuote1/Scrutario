@@ -2,7 +2,7 @@ const {
   buildScanRuleTemplate,
   normalizeScanRules,
   parseScanRuleTemplate
-} = require('../src/main/scan-rules');
+} = require('../out/main/scan-rules');
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

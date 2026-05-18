@@ -3,7 +3,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { path7za } = require('7zip-bin');
 const { PDFDocument, StandardFonts } = require('pdf-lib');
-const { prepareImportedDocument } = require('../src/main/document-importer');
+const { prepareImportedDocument } = require('../out/main/document-importer');
 
 const root = path.join(process.cwd(), 'tmp', 'document-importer-smoke');
 

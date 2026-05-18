@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { preparePdfForScanRules } = require('../src/main/scan-rules');
+const { preparePdfForScanRules } = require('../out/main/scan-rules');
 
 const root = process.cwd();
 const pdfPath = process.argv[2] || path.join(root, 'pdf', '千页_竖排_不清晰_带图.pdf');

@@ -1,8 +1,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { PDFDocument } = require('pdf-lib');
-const { OcrRouterService, UmiOcrService } = require('../src/main/ocr');
-const { OcrPackageManager } = require('../src/main/ocr-packages');
+const { OcrRouterService, UmiOcrService } = require('../out/main/ocr');
+const { OcrPackageManager } = require('../out/main/ocr-packages');
 
 const tempRoot = path.join(process.cwd(), 'tmp', 'real-ocr-samples');
 const reportPath = path.join(tempRoot, 'report.json');

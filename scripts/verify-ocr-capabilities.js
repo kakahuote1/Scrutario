@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { OcrPackageManager } = require('../src/main/ocr-packages');
+const { OcrPackageManager } = require('../out/main/ocr-packages');
 
 const root = process.env.SCRUTARIO_OCR_VERIFY_ROOT || path.join(process.cwd(), 'tmp', 'ocr-verify');
 const reportPath = path.join(root, 'report.json');

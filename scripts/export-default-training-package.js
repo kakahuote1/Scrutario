@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { getSevenZipPath } = require('../src/main/ocr-packages');
+const { getSevenZipPath } = require('../out/main/ocr-packages');
 
 const root = path.resolve(__dirname, '..');
 const sourceDir = path.join(root, 'assets', 'default-training-package');

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Local OCR text library and full-text search desktop app for classical Chinese sources.",
   "author": "local",
-  "main": "src/main/main.js",
+  "main": "out/main/main.js",
   "private": true,
   "scripts": {
     "start": "npm run build:ts && node scripts/start-electron.js",
@@ -44,7 +44,7 @@
     "build:update-manifest": "node scripts/write-update-manifest.js",
     "build:win": "npm run typecheck && npm run build:ts && electron-builder --win nsis && npm run build:packages && npm run build:update-manifest",
     "typecheck": "tsc --noEmit",
-    "build:ts": "tsc -p tsconfig.build.json && node scripts/build-renderer-ts.js"
+    "build:ts": "node scripts/clean-build-output.js && tsc -p tsconfig.build.json && node scripts/copy-main-runtime-assets.js && node scripts/build-renderer-ts.js"
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
@@ -68,7 +68,7 @@
     },
     "artifactName": "Scrutario_Setup.${ext}",
     "files": [
-      "src/**/*",
+      "out/**/*",
       "package.json",
       "build/icon.ico",
       "build/icon.png",

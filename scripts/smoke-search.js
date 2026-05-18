@@ -2,7 +2,7 @@ const {
   buildSearchPlan,
   normalizeText,
   textMatchesQuery
-} = require('../src/main/text-index');
+} = require('../out/main/text-index');
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

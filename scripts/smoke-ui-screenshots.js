@@ -3,7 +3,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const electronPath = require('electron');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
-const { LibraryDatabase } = require('../src/main/database');
+const { LibraryDatabase } = require('../out/main/database');
 
 const screenshotDir = path.join(process.cwd(), 'tmp', 'ui-smoke');
 const userDataDir = path.join(process.cwd(), 'tmp', 'ui-smoke-userData');

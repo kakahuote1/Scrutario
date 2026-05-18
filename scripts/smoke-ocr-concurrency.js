@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { PDFDocument } = require('pdf-lib');
-const { UmiOcrService } = require('../src/main/ocr');
+const { UmiOcrService } = require('../out/main/ocr');
 
 const pdfDir = path.join(process.cwd(), 'test');
 const tempRoot = path.join(process.cwd(), 'tmp', 'ocr-concurrency-smoke');

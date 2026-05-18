@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { PDFDocument, StandardFonts } = require('pdf-lib');
-const { UmiOcrService } = require('../src/main/ocr');
+const { UmiOcrService } = require('../out/main/ocr');
 
 const tempRoot = path.join(process.cwd(), 'tmp', 'ocr-chunk-smoke');
 

@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { LibraryDatabase } = require('../src/main/database');
+const { LibraryDatabase } = require('../out/main/database');
 
 const root = path.join(process.cwd(), 'tmp', 'stress-search-db');
 const documentCount = Number(process.env.SCRUTARIO_STRESS_SEARCH_DOCS || 4);

@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { LibraryDatabase } = require('../src/main/database');
-const { fileIdentity } = require('../src/main/file-identity');
+const { LibraryDatabase } = require('../out/main/database');
+const { fileIdentity } = require('../out/main/file-identity');
 
 const root = path.join(process.cwd(), 'tmp', 'document-smoke');
 

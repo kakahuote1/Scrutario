@@ -6,7 +6,7 @@ const {
   effectiveRulesForPage,
   normalizeScanRules,
   preparePdfForScanRules
-} = require('../src/main/scan-rules');
+} = require('../out/main/scan-rules');
 
 const root = path.join(process.cwd(), 'tmp', 'stress-scan-rules');
 const logicalPages = Number(process.env.SCRUTARIO_STRESS_RULE_LOGICAL_PAGES || 10000);

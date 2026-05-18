@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const capabilities = require('../src/main/ocr-capabilities.json');
+const capabilities = require('../out/main/ocr-capabilities.json');
 
 const expectedIds = ['paddle-ppocrv5', 'kraken-htr', 'cnocr-doc', 'tesseract5'];
 const legacyIds = ['umi-paddle', 'paddle-suite', 'rapidocr-onnx', 'paddleocr-vl'];

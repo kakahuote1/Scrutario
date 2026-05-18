@@ -10,7 +10,7 @@ const {
   parsePageRanges,
   preparePdfForScanRules,
   rulesNeedPreparedPdf
-} = require('../src/main/scan-rules');
+} = require('../out/main/scan-rules');
 
 const root = path.join(process.cwd(), 'tmp', 'scan-rules-smoke');
 

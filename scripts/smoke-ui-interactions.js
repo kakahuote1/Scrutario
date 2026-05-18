@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const electronPath = require('electron');
 const { PDFDocument, StandardFonts } = require('pdf-lib');
-const { LibraryDatabase } = require('../src/main/database');
+const { LibraryDatabase } = require('../out/main/database');
 
 const userDataDir = path.join(process.cwd(), 'tmp', 'ui-interactions-userData');
 const smokeOut = path.join(process.cwd(), 'tmp', 'ui-interactions-result.json');

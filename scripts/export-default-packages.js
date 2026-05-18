@@ -1,8 +1,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { OcrPackageManager } = require('../src/main/ocr-packages');
-const { DocumentConverterManager } = require('../src/main/document-converters');
-const { TrainingManager } = require('../src/main/training');
+const { OcrPackageManager } = require('../out/main/ocr-packages');
+const { DocumentConverterManager } = require('../out/main/document-converters');
+const { TrainingManager } = require('../out/main/training');
 
 const root = path.resolve(__dirname, '..');
 const userDataDir = path.join(root, 'tmp', 'default_package_export_user_data');

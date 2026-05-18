@@ -3,7 +3,7 @@ const fsSync = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
-const { TrainingManager } = require('../src/main/training');
+const { TrainingManager } = require('../out/main/training');
 
 const root = path.resolve('tmp', 'tesseract-finetune-smoke');
 const reportPath = path.join(root, 'report.json');

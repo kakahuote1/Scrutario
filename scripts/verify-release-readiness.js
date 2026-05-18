@@ -2,7 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
-const { getSevenZipPath } = require('../src/main/ocr-packages');
+const { getSevenZipPath } = require('../out/main/ocr-packages');
 
 const root = path.resolve(__dirname, '..');
 const distDir = path.join(root, 'dist');
@@ -139,7 +139,7 @@ async function verifyOfflinePackages() {
 
 async function verifySourceZip() {
   const paths = await listArchivePaths(path.join(distDir, 'Scrutario_Source_v0.1.zip'));
-  const bannedPrefixes = ['dist/', 'tmp/', 'docs/', 'pdf/', 'test/', 'node_modules/', 'data/'];
+  const bannedPrefixes = ['dist/', 'out/', 'tmp/', 'docs/', 'pdf/', 'test/', 'node_modules/', 'data/'];
   for (const item of paths) {
     for (const prefix of bannedPrefixes) {
       assert(!item.startsWith(prefix), `source zip includes banned path: ${item}`);
@@ -148,6 +148,12 @@ async function verifySourceZip() {
   assert(paths.includes('src/main/main.ts'), 'source zip missing TypeScript main source');
   assert(paths.includes('src/renderer/renderer.ts'), 'source zip missing TypeScript renderer source');
   assert(paths.includes('README.md'), 'source zip missing README');
+  const generatedSourceJs = paths.filter((item) => (
+    item.startsWith('src/main/') && item.endsWith('.js')
+  ) || item === 'src/preload.js' || (
+    item.startsWith('src/renderer/') && item.endsWith('.js')
+  ));
+  assert(generatedSourceJs.length === 0, `source zip includes generated JS: ${generatedSourceJs.join(', ')}`);
 }
 
 function assertNoRailAnimation(cssText, label) {
@@ -200,6 +206,17 @@ async function verifyTypeScriptBoundary() {
   ];
   for (const relativePath of requiredTs) {
     assert(await exists(path.join(root, relativePath)), `missing TS source: ${relativePath}`);
+  }
+  const generatedJsInSource = [
+    'src/main/main.js',
+    'src/main/ocr-packages.js',
+    'src/main/training.js',
+    'src/preload.js',
+    'src/renderer/renderer.js',
+    'src/renderer/training-window.js'
+  ];
+  for (const relativePath of generatedJsInSource) {
+    assert(!(await exists(path.join(root, relativePath))), `generated JS should not live in src: ${relativePath}`);
   }
 }
 

@@ -2,7 +2,7 @@ const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { TrainingManager } = require('../src/main/training');
+const { TrainingManager } = require('../out/main/training');
 
 const root = path.resolve('tmp', 'kraken-finetune-smoke');
 const reportPath = path.join(root, 'report.json');

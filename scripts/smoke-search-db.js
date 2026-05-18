@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { LibraryDatabase } = require('../src/main/database');
+const { LibraryDatabase } = require('../out/main/database');
 
 const root = path.join(process.cwd(), 'tmp', 'search-db-smoke');
 

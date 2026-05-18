@@ -2,8 +2,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const { extractTextFromPdf } = require('../src/main/pdf');
-const { preparePdfForScanRules } = require('../src/main/scan-rules');
+const { extractTextFromPdf } = require('../out/main/pdf');
+const { preparePdfForScanRules } = require('../out/main/scan-rules');
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'tmp', 'pdf-boundary');

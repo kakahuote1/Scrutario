@@ -2,7 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { PDFDocument, StandardFonts } = require('pdf-lib');
-const { UmiOcrService } = require('../src/main/ocr');
+const { UmiOcrService } = require('../out/main/ocr');
 
 const tempRoot = path.join(process.cwd(), 'tmp', 'stress-ocr-chunks');
 const pageCount = Number(process.env.SCRUTARIO_STRESS_OCR_PAGES || 1000);

@@ -2,10 +2,10 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { PDFDocument, StandardFonts } = require('pdf-lib');
-const { LibraryDatabase } = require('../src/main/database');
-const { fileIdentity } = require('../src/main/file-identity');
-const { exportLibraryPackage, importLibraryPackage } = require('../src/main/library-package');
-const { getSevenZipPath } = require('../src/main/ocr-packages');
+const { LibraryDatabase } = require('../out/main/database');
+const { fileIdentity } = require('../out/main/file-identity');
+const { exportLibraryPackage, importLibraryPackage } = require('../out/main/library-package');
+const { getSevenZipPath } = require('../out/main/ocr-packages');
 
 function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {

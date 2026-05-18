@@ -13,6 +13,11 @@ release/
 *.blockmap
 latest.yml
 
+# TypeScript build products stay out of source control
+src/main/*.js
+src/renderer/*.js
+src/preload.js
+
 # Local runtime data
 data/
 dev-data/

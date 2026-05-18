@@ -4,7 +4,9 @@
     "noEmit": false,
     "declaration": false,
     "sourceMap": false,
-    "removeComments": false
+    "removeComments": false,
+    "rootDir": "src",
+    "outDir": "out"
   },
   "include": [
     "src/main/**/*.ts",

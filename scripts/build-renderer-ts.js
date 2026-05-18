@@ -3,10 +3,21 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const root = path.resolve(__dirname, '..');
+const sourceRendererDir = path.join(root, 'src', 'renderer');
+const outputRendererDir = path.join(root, 'out', 'renderer');
 const files = [
-  path.join(root, 'src', 'renderer', 'renderer.ts'),
-  path.join(root, 'src', 'renderer', 'training-window.ts')
+  path.join(sourceRendererDir, 'renderer.ts'),
+  path.join(sourceRendererDir, 'training-window.ts')
 ];
+
+fs.mkdirSync(outputRendererDir, { recursive: true });
+
+for (const fileName of fs.readdirSync(sourceRendererDir)) {
+  const ext = path.extname(fileName).toLowerCase();
+  if (ext === '.html' || ext === '.css') {
+    fs.copyFileSync(path.join(sourceRendererDir, fileName), path.join(outputRendererDir, fileName));
+  }
+}
 
 for (const filePath of files) {
   const source = fs.readFileSync(filePath, 'utf8');
@@ -30,5 +41,6 @@ for (const filePath of files) {
     };
     throw new Error(ts.formatDiagnosticsWithColorAndContext(blocking, host));
   }
-  fs.writeFileSync(filePath.replace(/\.ts$/, '.js'), result.outputText, 'utf8');
+  const outputPath = path.join(outputRendererDir, path.basename(filePath).replace(/\.ts$/, '.js'));
+  fs.writeFileSync(outputPath, result.outputText, 'utf8');
 }

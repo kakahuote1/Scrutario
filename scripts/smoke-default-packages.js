@@ -1,9 +1,9 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { OcrPackageManager } = require('../src/main/ocr-packages');
-const { DocumentConverterManager } = require('../src/main/document-converters');
-const { TrainingManager } = require('../src/main/training');
-const { prepareImportedDocument } = require('../src/main/document-importer');
+const { OcrPackageManager } = require('../out/main/ocr-packages');
+const { DocumentConverterManager } = require('../out/main/document-converters');
+const { TrainingManager } = require('../out/main/training');
+const { prepareImportedDocument } = require('../out/main/document-importer');
 
 const root = path.resolve(__dirname, '..');
 const packageDir = path.join(root, 'dist', 'packages');

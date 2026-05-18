@@ -3,8 +3,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const http = require('node:http');
 const { path7za } = require('7zip-bin');
-const capabilities = require('../src/main/ocr-capabilities.json');
-const { OcrPackageManager, hashFile, resolveAsarUnpackedPath } = require('../src/main/ocr-packages');
+const capabilities = require('../out/main/ocr-capabilities.json');
+const { OcrPackageManager, hashFile, resolveAsarUnpackedPath } = require('../out/main/ocr-packages');
 
 const root = path.join(process.cwd(), 'tmp', 'ocr-package-smoke');
 

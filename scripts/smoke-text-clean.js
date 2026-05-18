@@ -1,5 +1,5 @@
-const { cleanContinuousText, cleanDisplayText, cleanTextLine } = require('../src/main/text-clean');
-const { normalizeOcrBlocks, textFromOcrBlocks } = require('../src/main/ocr');
+const { cleanContinuousText, cleanDisplayText, cleanTextLine } = require('../out/main/text-clean');
+const { normalizeOcrBlocks, textFromOcrBlocks } = require('../out/main/ocr');
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

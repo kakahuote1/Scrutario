@@ -76,6 +76,10 @@
         </div>
 
         <div id="trainPanel" class="submit-page active" data-submit-page="train">
+          <div class="training-kind-switch" role="tablist" aria-label="训练类型">
+            <button type="button" class="active" data-training-kind="correction-layer" aria-selected="true">校正层模型</button>
+            <button type="button" data-training-kind="fine-tune" aria-selected="false">微调模型</button>
+          </div>
           <div class="panel-title">
             <strong>模型训练</strong>
           </div>

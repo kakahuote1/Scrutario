@@ -11,9 +11,27 @@ const capabilityManifestName = 'scrutario-update.json';
 const capabilityAssets = [
   {
     kind: 'ocr',
-    id: 'umi-paddle',
-    name: 'Umi Paddle 高精度',
-    fileName: 'umi_paddle.socr'
+    id: 'paddle-ppocrv5',
+    name: 'PaddleOCR PP-OCRv5',
+    fileName: 'paddle_ppocrv5.socr'
+  },
+  {
+    kind: 'ocr',
+    id: 'kraken-htr',
+    name: 'Kraken 7',
+    fileName: 'kraken_htr.socr'
+  },
+  {
+    kind: 'ocr',
+    id: 'cnocr-doc',
+    name: 'CnOCR',
+    fileName: 'cnocr_doc.socr'
+  },
+  {
+    kind: 'ocr',
+    id: 'tesseract5',
+    name: 'Tesseract 5',
+    fileName: 'tesseract5.socr'
   },
   {
     kind: 'converter',
@@ -23,11 +41,20 @@ const capabilityAssets = [
   },
   {
     kind: 'training',
-    id: 'paddleocr-rec-training',
+    id: 'scrutario-ocr-training',
     name: 'PaddleOCR 文字识别训练环境',
-    fileName: 'paddleocr_train.strain'
+    fileName: 'ocr_train.strain'
   }
 ];
+
+const capabilityAssetNameOverrides = {
+  'paddle-ppocrv5': 'PaddleOCR PP-OCRv5',
+  'kraken-htr': 'Kraken 7',
+  'cnocr-doc': 'CnOCR',
+  tesseract5: 'Tesseract 5',
+  'document-layout-suite': 'Document converter',
+  'scrutario-ocr-training': 'Scrutario OCR training runtime'
+};
 
 function q(value) {
   return String(value).replace(/'/g, "''");
@@ -101,7 +128,7 @@ async function main() {
     packages.push({
       kind: item.kind,
       id: item.id,
-      name: item.name,
+      name: capabilityAssetNameOverrides[item.id] || item.name,
       version: packageJson.version,
       asset: item.fileName,
       size: info.size,

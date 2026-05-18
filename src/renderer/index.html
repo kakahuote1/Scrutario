@@ -183,6 +183,10 @@
                     <details class="toolbar-more-menu">
                       <summary aria-label="更多文件操作" title="更多文件操作">更多</summary>
                       <div class="toolbar-more-popover">
+                        <button id="moreImportDocumentButton" type="button">导入资料</button>
+                        <button id="moreImportLibraryPackageButton" type="button">导入资料包</button>
+                        <button id="moreExportLibraryPackageButton" type="button">导出资料包</button>
+                        <div class="toolbar-more-separator" aria-hidden="true"></div>
                         <button id="importTextButton" type="button">导入文本</button>
                         <button id="exportTextButton" type="button">导出全文</button>
                       </div>
@@ -477,7 +481,10 @@
       <div class="operation-progress-track" aria-hidden="true">
         <div id="operationProgressBar"></div>
       </div>
-      <button id="operationProgressCancelButton" class="operation-progress-cancel" type="button" hidden>取消</button>
+      <div class="operation-progress-actions">
+        <button id="operationProgressPauseButton" class="operation-progress-pause" type="button" hidden>暂停</button>
+        <button id="operationProgressCancelButton" class="operation-progress-cancel" type="button" hidden>取消</button>
+      </div>
     </div>
 
     <dialog id="importDialog" class="import-dialog">
@@ -788,7 +795,7 @@
             <label>
               训练基底
               <select id="trainingBaseModelSelect">
-                <option value="paddleocr-rec">PaddleOCR 高精度文字识别</option>
+                <option value="paddle-ppocrv5">PaddleOCR PP-OCRv5</option>
               </select>
             </label>
             <div id="trainingBaseModelHint" class="training-base-hint">优先使用适合文字识别微调的基底模型</div>

@@ -30,14 +30,14 @@ async function createOfflinePackage() {
   await fs.mkdir(payload, { recursive: true });
   await fs.copyFile(path.resolve('scripts', 'fixtures', 'training-package', 'train-runner.js'), path.join(payload, 'train-runner.js'));
   await fs.writeFile(path.join(payload, 'manifest.json'), `${JSON.stringify({
-    id: 'paddleocr-rec-training',
+    id: 'scrutario-ocr-training',
     name: 'PaddleOCR 文字识别训练环境测试包',
     createdAt: new Date().toISOString()
   }, null, 2)}\n`, 'utf8');
   await fs.writeFile(path.join(staging, 'm.json'), `${JSON.stringify({
     format: 'scrutario.train',
     version: 1,
-    packageId: 'paddleocr-rec-training',
+    packageId: 'scrutario-ocr-training',
     packageName: 'PaddleOCR 文字识别训练环境测试包',
     exportedAt: new Date().toISOString()
   }, null, 2)}\n`, 'utf8');
@@ -93,7 +93,7 @@ async function main() {
   const smallTask = await manager.startTraining({
     datasetId: current.id,
     modelName: '烟测小样本模型',
-    baseModelId: 'paddleocr-rec',
+    baseModelId: 'paddle-ppocrv5',
     action: 'replace'
   }, (payload) => progress.push(payload));
   const completedSmall = await waitForTask(manager, smallTask.id);
@@ -119,10 +119,22 @@ async function main() {
   const task = await manager.startTraining({
     datasetId: current.id,
     modelName: '烟测训练模型',
-    baseModelId: 'paddleocr-rec',
+    baseModelId: 'paddle-ppocrv5',
     action: 'replace'
   }, (payload) => progress.push(payload));
   const completed = await waitForTask(manager, task.id);
+  const baseModelIds = ['paddle-ppocrv5', 'kraken-htr', 'cnocr-doc', 'tesseract5'];
+  const baseTrainingResults = [];
+  for (const baseModelId of baseModelIds) {
+    const baseTask = await manager.startTraining({
+      datasetId: current.id,
+      modelName: `matrix-${baseModelId}`,
+      baseModelId,
+      action: 'new'
+    }, (payload) => progress.push(payload));
+    const baseResult = await waitForTask(manager, baseTask.id);
+    baseTrainingResults.push({ baseModelId, status: baseResult.status });
+  }
   const models = await manager.listModels();
   const backups = await manager.listBackups();
   const trainedCapabilities = await manager.listOcrCapabilities(async () => ({ installed: true, canActivate: true }));
@@ -138,10 +150,10 @@ async function main() {
   const modelsAfterDuplicate = await manager.listModels();
   const manualBackupId = await manager.backupModel(usableModel.id, 'manual');
   const manualBackups = await manager.listBackups();
-  const replacement = await manager.resolveReplacementForBasePackage('paddle-suite', 'balanced', {
+  const replacement = await manager.resolveReplacementForBasePackage('paddle-ppocrv5', 'balanced', {
     getInstalledInfo: async () => ({ installed: true, canActivate: true }),
     resolveProfileOptions: () => ({
-      packageId: 'paddle-suite',
+      packageId: 'paddle-ppocrv5',
       packageName: 'PaddleOCR 顶级套件',
       profileId: 'ppocrv5-server',
       profileName: 'PP-OCRv5 Server 高精度',
@@ -160,7 +172,7 @@ async function main() {
   const resolvedTrained = await manager.resolveTrainedOcrProfileOptions(importedCapabilities[0].id, '', 'balanced', {
     getInstalledInfo: async () => ({ installed: true, canActivate: true }),
     resolveProfileOptions: () => ({
-      packageId: 'paddle-suite',
+      packageId: 'paddle-ppocrv5',
       packageName: 'PaddleOCR 顶级套件',
       profileId: 'ppocrv5-server',
       profileName: 'PP-OCRv5 Server 高精度',
@@ -173,7 +185,7 @@ async function main() {
   const cancelTask = await manager.startTraining({
     datasetId: current.id,
     modelName: '烟测取消模型',
-    baseModelId: 'paddleocr-rec',
+    baseModelId: 'paddle-ppocrv5',
     mode: 'fast',
     action: 'new'
   }, (payload) => progress.push(payload));
@@ -188,6 +200,7 @@ async function main() {
       && smallCapabilities.length === 0
       && afterSmallDataset.samples.every((sample) => sample.trainedTaskIds?.includes(smallTask.id))
       && completed.status === 'succeeded'
+      && baseTrainingResults.every((item) => item.status === 'succeeded')
       && importedModels.length > 0
       && cancelled.status === 'cancelled'
       && backups.length > 0
@@ -205,6 +218,7 @@ async function main() {
     blockedSmallCapabilities: smallCapabilities.length,
     metadataRecorded: afterSmallDataset.samples.every((sample) => sample.source?.rect && sample.direction && sample.originalOcrText && sample.trainedTaskIds?.includes(smallTask.id)),
     taskStatus: completed.status,
+    baseTrainingResults,
     cancelledStatus: cancelled.status,
     modelCount: importedModels.length,
     backupCount: backups.length,

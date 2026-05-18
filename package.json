@@ -6,7 +6,7 @@
   "main": "src/main/main.js",
   "private": true,
   "scripts": {
-    "start": "node scripts/start-electron.js",
+    "start": "npm run build:ts && node scripts/start-electron.js",
     "preview": "node scripts/preview.js",
     "smoke:documents": "node scripts/smoke-documents.js",
     "smoke:text-clean": "node scripts/smoke-text-clean.js",
@@ -28,6 +28,8 @@
     "smoke:image-to-pdf": "node scripts/smoke-image-to-pdf.js",
     "smoke:document-importer": "node scripts/smoke-document-importer.js",
     "smoke:training": "node scripts/smoke-training.js",
+    "smoke:kraken-finetune": "node scripts/smoke-kraken-finetune.js",
+    "smoke:tesseract-finetune": "node scripts/smoke-tesseract-finetune.js",
     "build:training-package": "node scripts/export-default-training-package.js",
     "build:packages": "node scripts/export-default-packages.js",
     "smoke:default-packages": "node scripts/smoke-default-packages.js",
@@ -36,9 +38,13 @@
     "stress:rules": "node scripts/stress-scan-rules.js",
     "stress:ocr-chunks": "node scripts/stress-ocr-chunks.js",
     "verify:ocr-capabilities": "node scripts/verify-ocr-capabilities.js",
+    "verify:ocr-models": "node scripts/verify-ocr-model-matrix.js",
+    "verify:release-readiness": "node scripts/verify-release-readiness.js",
     "release:clean": "node scripts/clean-release-output.js",
     "build:update-manifest": "node scripts/write-update-manifest.js",
-    "build:win": "electron-builder --win nsis && npm run build:packages && npm run build:update-manifest"
+    "build:win": "npm run typecheck && npm run build:ts && electron-builder --win nsis && npm run build:packages && npm run build:update-manifest",
+    "typecheck": "tsc --noEmit",
+    "build:ts": "tsc -p tsconfig.build.json && node scripts/build-renderer-ts.js"
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
@@ -49,7 +55,9 @@
   },
   "devDependencies": {
     "electron": "^31.7.7",
-    "electron-builder": "^24.13.3"
+    "electron-builder": "^24.13.3",
+    "typescript": "^5.9.3",
+    "@types/node": "^22.18.0"
   },
   "build": {
     "appId": "app.scrutario.desktop",
@@ -94,21 +102,6 @@
       {
         "from": "assets/default-document-converter",
         "to": "default_document_converter"
-      },
-      {
-        "from": "vendor/umi-ocr/Umi-OCR_Rapid_v2.1.5",
-        "to": "default_ocr/umi-paddle",
-        "filter": [
-          "**/*",
-          "!**/__pycache__/**",
-          "!**/*.pyc",
-          "!**/*.pyo",
-          "!**/*.log",
-          "!**/logs/**",
-          "!**/cache/**",
-          "!**/tmp/**",
-          "!**/temp/**"
-        ]
       }
     ],
     "win": {

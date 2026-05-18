@@ -433,6 +433,52 @@ textarea:focus {
   box-shadow: var(--console-soft-shadow);
 }
 
+.training-kind-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-3);
+}
+
+.training-kind-switch button {
+  border: 0;
+  background: transparent;
+}
+
+.training-kind-switch button.active {
+  color: var(--accent-2);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.sample-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--panel-2);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.sample-kind-badge.ready {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+  background: color-mix(in srgb, var(--green) 10%, var(--panel));
+}
+
+.sample-kind-badge.blocked {
+  color: var(--yellow);
+  border-color: color-mix(in srgb, var(--yellow) 45%, var(--border));
+  background: color-mix(in srgb, var(--yellow) 10%, var(--panel));
+}
+
 .submit-page {
   display: none;
   min-height: 0;

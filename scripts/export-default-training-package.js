@@ -5,7 +5,7 @@ const { getSevenZipPath } = require('../src/main/ocr-packages');
 
 const root = path.resolve(__dirname, '..');
 const sourceDir = path.join(root, 'assets', 'default-training-package');
-const outputPath = path.resolve(process.argv[2] || path.join(root, 'dist', 'packages', 'paddleocr_train.strain'));
+const outputPath = path.resolve(process.argv[2] || path.join(root, 'dist', 'packages', 'ocr_train.strain'));
 const stagingDir = path.join(root, 'tmp', 'default-training-package-export');
 
 function run(command, args, options = {}) {
@@ -30,8 +30,9 @@ async function main() {
   await fs.writeFile(path.join(stagingDir, 'm.json'), `${JSON.stringify({
     format: 'scrutario.train',
     version: 1,
-    packageId: 'paddleocr-rec-training',
-    packageName: 'PaddleOCR text recognition training runtime',
+    packageId: 'scrutario-ocr-training',
+    packageName: 'Scrutario OCR training runtime',
+    packageVersion: '0.1.0',
     exportedAt: new Date().toISOString()
   }, null, 2)}\n`, 'utf8');
   await fs.mkdir(path.dirname(outputPath), { recursive: true });

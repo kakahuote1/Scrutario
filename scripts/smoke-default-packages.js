@@ -26,18 +26,28 @@ function progressCollector(events) {
 async function main() {
   await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
 
-  const ocrPackagePath = path.join(packageDir, 'umi_paddle.socr');
+  const ocrPackagePaths = [
+    ['paddle-ppocrv5', path.join(packageDir, 'paddle_ppocrv5.socr')],
+    ['kraken-htr', path.join(packageDir, 'kraken_htr.socr')],
+    ['cnocr-doc', path.join(packageDir, 'cnocr_doc.socr')],
+    ['tesseract5', path.join(packageDir, 'tesseract5.socr')]
+  ];
   const converterPackagePath = path.join(packageDir, 'doc_converter.sconv');
-  const trainingPackagePath = path.join(packageDir, 'paddleocr_train.strain');
-  assert(await exists(ocrPackagePath), 'umi_paddle.socr is missing');
+  const trainingPackagePath = path.join(packageDir, 'ocr_train.strain');
+  for (const [, packagePath] of ocrPackagePaths) {
+    assert(await exists(packagePath), `${path.basename(packagePath)} is missing`);
+  }
   assert(await exists(converterPackagePath), 'doc_converter.sconv is missing');
-  assert(await exists(trainingPackagePath), 'paddleocr_train.strain is missing');
+  assert(await exists(trainingPackagePath), 'ocr_train.strain is missing');
 
   const ocrEvents = [];
   const ocr = new OcrPackageManager(path.join(userDataDir, 'ocr'));
   await ocr.init();
-  const ocrList = await ocr.importOfflinePackage(ocrPackagePath, progressCollector(ocrEvents));
-  assert(ocrList.some((item) => item.id === 'umi-paddle' && item.installed && item.active), 'imported Umi OCR package is not installed and active');
+  let ocrList = await ocr.list();
+  for (const [packageId, packagePath] of ocrPackagePaths) {
+    ocrList = await ocr.importOfflinePackage(packagePath, progressCollector(ocrEvents));
+    assert(ocrList.some((item) => item.id === packageId && item.installed && item.active), `imported ${packageId} package is not installed and active`);
+  }
   assert(ocrEvents.includes('ocr_package_import') && ocrEvents.includes('ocr_package_verify'), 'OCR package import progress missing');
 
   const converterEvents = [];

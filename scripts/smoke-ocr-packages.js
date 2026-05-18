@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const http = require('node:http');
 const { path7za } = require('7zip-bin');
 const capabilities = require('../src/main/ocr-capabilities.json');
 const { OcrPackageManager, hashFile, resolveAsarUnpackedPath } = require('../src/main/ocr-packages');
@@ -26,11 +27,63 @@ function run(command, args, options = {}) {
   });
 }
 
+async function listFilesRecursive(rootDir) {
+  const result = [];
+  async function walk(dir) {
+    const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(fullPath);
+      else if (entry.isFile()) result.push(fullPath);
+    }
+  }
+  await walk(rootDir);
+  return result;
+}
+
+async function serveSlowFile(filePath) {
+  const buffer = await fs.readFile(filePath);
+  const server = http.createServer((req, res) => {
+    const range = String(req.headers.range || '');
+    let start = 0;
+    if (range.startsWith('bytes=')) {
+      start = Math.min(buffer.length, Number(range.slice(6).split('-')[0]) || 0);
+      res.statusCode = 206;
+      res.setHeader('Content-Range', `bytes ${start}-${buffer.length - 1}/${buffer.length}`);
+    }
+    res.setHeader('Content-Length', buffer.length - start);
+    res.setHeader('Accept-Ranges', 'bytes');
+    const chunkSize = 1024;
+    let offset = start;
+    const timer = setInterval(() => {
+      if (offset >= buffer.length) {
+        clearInterval(timer);
+        res.end();
+        return;
+      }
+      const next = Math.min(buffer.length, offset + chunkSize);
+      res.write(buffer.subarray(offset, next));
+      offset = next;
+    }, 8);
+    res.on('close', () => clearInterval(timer));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  return {
+    url: `http://127.0.0.1:${port}/${path.basename(filePath)}`,
+    close: () => new Promise((resolve) => server.close(resolve))
+  };
+}
+
 async function main() {
   await fs.rm(root, { recursive: true, force: true });
   await fs.mkdir(root, { recursive: true });
-  assert(capabilities.length >= 5, 'OCR model list must expose at least five capabilities');
+  const expectedIds = ['paddle-ppocrv5', 'kraken-htr', 'cnocr-doc', 'tesseract5'];
+  assert(capabilities.length === expectedIds.length, 'OCR model list must expose exactly four production capabilities');
+  assert(expectedIds.every((id) => capabilities.some((item) => item.id === id)), 'OCR model list does not match the selected capability set');
   for (const capability of capabilities) {
+    assert(capability.engine === 'python', `${capability.id} must use the managed Python runtime`);
+    assert(capability.trainable === true, `${capability.id} must be available as a training base`);
     const modes = new Set((capability.profiles || []).map((profile) => profile.mode));
     assert(modes.has('efficiency') && modes.has('balanced') && modes.has('precision'), `${capability.id} does not provide all three run modes`);
   }
@@ -51,6 +104,14 @@ async function main() {
 
   capabilities[0].downloadUrl = archivePath;
   capabilities[0].sha256 = digest;
+  Object.assign(capabilities[0], {
+    engine: 'umi',
+    installMode: 'archive',
+    pythonEngine: '',
+    pythonPackages: [],
+    executable: 'Umi-OCR.exe',
+    requiredFiles: []
+  });
 
   const manager = new OcrPackageManager(path.join(root, 'userData'));
   await manager.init();
@@ -136,6 +197,49 @@ async function main() {
   assert(archiveImportProgress.includes('ocr_package_start') && archiveImportProgress.includes('ocr_package_verify'), 'local archive import progress missing');
   list = await manager.remove(capabilities[0].id);
   assert(list.some((item) => item.id === capabilities[0].id && !item.installed && !item.active), 'package remove after local archive import failed');
+
+  const releaseProgress = [];
+  list = await manager.installFromReleasePackage(capabilities[0].id, {
+    assetUrl: offlinePath,
+    assetName: 'umi_paddle.socr',
+    version: '0.1.0'
+  }, (event) => releaseProgress.push(event.stage));
+  assert(list.some((item) => item.id === capabilities[0].id && item.installed && item.active), 'release offline package install failed');
+  assert(releaseProgress.includes('ocr_package_release_download') && releaseProgress.includes('ocr_package_import'), 'release offline install progress missing');
+  list = await manager.remove(capabilities[0].id);
+  assert(list.some((item) => item.id === capabilities[0].id && !item.installed && !item.active), 'package remove after release import failed');
+
+  const slowServer = await serveSlowFile(offlinePath);
+  let paused = false;
+  try {
+    await manager.installFromReleasePackage(capabilities[0].id, {
+      assetUrl: slowServer.url,
+      assetName: 'umi_paddle_slow.socr',
+      version: '0.1.1'
+    }, (event) => {
+      if (!paused && event.stage === 'ocr_package_download' && Number(event.downloaded || 0) > 0) {
+        paused = true;
+        manager.pauseOperation();
+      }
+    }).then(
+      () => { throw new Error('release package pause did not stop installation'); },
+      (error) => assert(/paused|暂停|暫停/i.test(error.message), 'release package pause did not return pause error')
+    );
+    const partials = (await listFilesRecursive(path.join(root, 'userData', 'cache', 'ocr'))).filter((file) => file.endsWith('.part'));
+    assert(partials.length > 0, 'paused release download did not keep partial file');
+    releaseProgress.length = 0;
+    list = await manager.installFromReleasePackage(capabilities[0].id, {
+      assetUrl: slowServer.url,
+      assetName: 'umi_paddle_slow.socr',
+      version: '0.1.1'
+    }, (event) => releaseProgress.push(event.stage));
+    assert(list.some((item) => item.id === capabilities[0].id && item.installed && item.active), 'release download resume failed');
+    assert(!(await listFilesRecursive(path.join(root, 'userData', 'cache', 'ocr'))).some((file) => file.endsWith('.part')), 'completed release download left partial file');
+  } finally {
+    await slowServer.close();
+  }
+  list = await manager.remove(capabilities[0].id);
+  assert(list.some((item) => item.id === capabilities[0].id && !item.installed && !item.active), 'package remove after resumed release import failed');
 
   list = await manager.list();
   assert(list.every((item) => item.canActivate || !item.installed), 'configured capabilities must be usable engines only');

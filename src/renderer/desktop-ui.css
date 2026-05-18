@@ -294,7 +294,7 @@ body.settings-active.library-collapsed .workspace {
   min-width: 0;
   min-height: 0;
   background: var(--ui-panel-2);
-  animation: panelIn 120ms ease-out;
+  animation: none;
 }
 
 #railSearchCard,

@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": false,
+    "sourceMap": false,
+    "removeComments": false
+  },
+  "include": [
+    "src/main/**/*.ts",
+    "src/preload.ts",
+    "src/types/**/*.d.ts"
+  ]
+}

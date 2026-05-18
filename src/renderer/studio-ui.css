@@ -65,12 +65,28 @@ body {
   overflow: hidden;
 }
 
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 88px;
+  right: 230px;
+  height: env(titlebar-area-height, 32px);
+  min-height: 28px;
+  z-index: 80;
+  pointer-events: auto;
+  -webkit-app-region: drag;
+}
+
 button,
 input,
 select,
 textarea,
-summary {
+summary,
+a,
+[role="button"] {
   font-family: inherit;
+  -webkit-app-region: no-drag;
 }
 
 button {
@@ -393,7 +409,7 @@ body.settings-active .work-area {
 
 .rail-side-card.active {
   display: grid;
-  animation: studioFadeOnly 120ms var(--studio-motion);
+  animation: none;
 }
 
 .library-rail.collapsed .rail-side-card {
@@ -1847,6 +1863,69 @@ body.theme-dark .immersive-stage {
 }
 
 .proofread-grid,
-#readerPage:has(.ocr-task-panel:not([hidden])) .proofread-grid {
+body.ocr-task-visible #readerPage .proofread-grid {
   grid-template-columns: minmax(420px, var(--pdf-pane-width, 58%)) 8px minmax(320px, 1fr) !important;
+}
+
+/* Keep the reader "more" menu out of toolbar flow so it cannot collapse into a
+   clipped white strip when no document is selected or when the reader is full screen. */
+.toolbar-more-menu,
+body.reader-fullscreen .toolbar-more-menu {
+  position: relative;
+  overflow: visible;
+}
+
+.toolbar-more-popover,
+body.reader-fullscreen .toolbar-more-popover,
+body.reader-fullscreen .toolbar-more-menu[open] .toolbar-more-popover {
+  position: fixed;
+  top: var(--toolbar-more-top, 92px);
+  right: var(--toolbar-more-right, 24px);
+  left: auto;
+  z-index: 12000;
+  display: none;
+  grid-template-columns: minmax(170px, 1fr);
+  gap: 4px;
+  min-width: 188px;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 8px;
+  border: 1px solid var(--studio-border);
+  border-radius: 8px;
+  background: var(--studio-panel);
+  box-shadow: var(--studio-shadow);
+}
+
+.toolbar-more-menu[open] .toolbar-more-popover,
+body.reader-fullscreen .toolbar-more-menu[open] .toolbar-more-popover {
+  display: grid !important;
+}
+
+.reader-toolbar .toolbar-more-popover button,
+.toolbar-more-popover button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 34px;
+  justify-content: flex-start;
+  padding: 0 10px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.reader-toolbar .toolbar-more-popover button:hover:not(:disabled),
+.toolbar-more-popover button:hover:not(:disabled) {
+  background: var(--studio-panel-2);
+}
+
+.reader-toolbar .toolbar-more-popover button:disabled,
+.toolbar-more-popover button:disabled {
+  display: inline-flex;
+  color: var(--studio-muted);
+  opacity: 0.58;
+}
+
+.toolbar-more-separator {
+  height: 1px;
+  margin: 3px 2px;
+  background: var(--studio-border);
 }

@@ -1,69 +1,68 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.safeFileStem = safeFileStem;
+exports.buildExportText = buildExportText;
+exports.buildExportMarkdown = buildExportMarkdown;
+exports.buildExportHtml = buildExportHtml;
+exports.resolveExportFormat = resolveExportFormat;
 function safeFileStem(value) {
-  return String(value || 'OCR全文')
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80) || 'OCR全文';
+    return String(value || 'OCR全文')
+        .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80) || 'OCR全文';
 }
-
 function pageText(page) {
-  return String(page?.corrected_text || page?.ocr_text || '').trim();
+    return String(page?.corrected_text || page?.ocr_text || '').trim();
 }
-
 function metaParts(documentItem) {
-  return [documentItem.dynasty, documentItem.author, documentItem.version, documentItem.tags, documentItem.remarks]
-    .map((part) => String(part || '').trim())
-    .filter(Boolean);
+    return [documentItem.dynasty, documentItem.author, documentItem.version, documentItem.tags, documentItem.remarks]
+        .map((part) => String(part || '').trim())
+        .filter(Boolean);
 }
-
 function escapeHtml(value) {
-  return String(value || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
-
 function buildExportText(documentItem, pages) {
-  const meta = metaParts(documentItem).join(' · ');
-  const lines = [documentItem.title || '未命名资料'];
-  if (meta) lines.push(meta);
-  lines.push('');
-
-  for (const page of pages) {
-    lines.push(`----- 第 ${page.page_number} 页 -----`);
-    lines.push(pageText(page));
+    const meta = metaParts(documentItem).join(' · ');
+    const lines = [documentItem.title || '未命名资料'];
+    if (meta)
+        lines.push(meta);
     lines.push('');
-  }
-
-  return `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
-}
-
-function buildExportMarkdown(documentItem, pages) {
-  const lines = [`# ${documentItem.title || '未命名资料'}`];
-  const meta = metaParts(documentItem);
-  if (meta.length) {
-    lines.push('');
-    for (const item of meta) {
-      lines.push(`- ${item}`);
+    for (const page of pages) {
+        lines.push(`----- 第 ${page.page_number} 页 -----`);
+        lines.push(pageText(page));
+        lines.push('');
     }
-  }
-  for (const page of pages) {
-    lines.push('', `## 第 ${page.page_number} 页`, '', pageText(page));
-  }
-  return `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
+    return `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
 }
-
+function buildExportMarkdown(documentItem, pages) {
+    const lines = [`# ${documentItem.title || '未命名资料'}`];
+    const meta = metaParts(documentItem);
+    if (meta.length) {
+        lines.push('');
+        for (const item of meta) {
+            lines.push(`- ${item}`);
+        }
+    }
+    for (const page of pages) {
+        lines.push('', `## 第 ${page.page_number} 页`, '', pageText(page));
+    }
+    return `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
+}
 function buildExportHtml(documentItem, pages) {
-  const title = documentItem.title || '未命名资料';
-  const meta = metaParts(documentItem).join(' · ');
-  const pageHtml = pages.map((page) => {
-    const body = escapeHtml(pageText(page)).replace(/\n/g, '<br>');
-    return `<section class="page"><h2>第 ${page.page_number} 页</h2><p>${body}</p></section>`;
-  }).join('\n');
-
-  return `<!doctype html>
+    const title = documentItem.title || '未命名资料';
+    const meta = metaParts(documentItem).join(' · ');
+    const pageHtml = pages.map((page) => {
+        const body = escapeHtml(pageText(page)).replace(/\n/g, '<br>');
+        return `<section class="page"><h2>第 ${page.page_number} 页</h2><p>${body}</p></section>`;
+    }).join('\n');
+    return `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -85,19 +84,13 @@ function buildExportHtml(documentItem, pages) {
 </html>
 `;
 }
-
 function resolveExportFormat(filePath) {
-  const lower = String(filePath || '').toLowerCase();
-  if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
-  if (lower.endsWith('.md') || lower.endsWith('.markdown')) return 'markdown';
-  if (lower.endsWith('.pdf')) return 'pdf';
-  return 'text';
+    const lower = String(filePath || '').toLowerCase();
+    if (lower.endsWith('.html') || lower.endsWith('.htm'))
+        return 'html';
+    if (lower.endsWith('.md') || lower.endsWith('.markdown'))
+        return 'markdown';
+    if (lower.endsWith('.pdf'))
+        return 'pdf';
+    return 'text';
 }
-
-module.exports = {
-  buildExportHtml,
-  buildExportMarkdown,
-  buildExportText,
-  resolveExportFormat,
-  safeFileStem
-};

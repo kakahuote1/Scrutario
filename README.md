@@ -86,9 +86,12 @@
 ### 安装与能力包部署
 
 - `Scrutario_Setup.exe`：Windows 平台一体化安装器
-- `umi_paddle.socr`：Umi OCR 识别能力核心包
+- `paddle_ppocrv5.socr`：清晰扫描书和普通地方志识别包
+- `kraken_htr.socr`：旧刻本、竖排页和同一字形训练识别包
+- `cnocr_doc.socr`：单字单行截图数据集和小样本验证识别包
+- `tesseract5.socr`：无网络、低配电脑和规整横排资料识别包
 - `doc_converter.sconv`：格式解析与文档转换能力包
-- `paddleocr_train.strain`：模型微调与训练能力包
+- `ocr_train.strain`：模型训练与本地模型管理能力包
 
 **离线环境部署**：用户可手动下载上述能力包，并在应用的“设置页”或导入向导中选择“导入离线能力包”进行离线部署
 

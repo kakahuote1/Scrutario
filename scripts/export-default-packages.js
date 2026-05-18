@@ -17,15 +17,27 @@ function logProgress(prefix) {
 }
 
 async function main() {
-  await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+  if (process.env.SCRUTARIO_REUSE_PACKAGE_EXPORT_CACHE !== '1') {
+    await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+  }
   await fs.mkdir(outputDir, { recursive: true });
 
-  const ocr = new OcrPackageManager(userDataDir, {
-    bundledPackagesDir: path.join(root, 'vendor', 'umi-ocr'),
-    installBundledPackages: true
-  });
+  const ocr = new OcrPackageManager(userDataDir);
   await ocr.init();
-  await ocr.exportOfflinePackage('umi-paddle', path.join(outputDir, 'umi_paddle.socr'), logProgress('ocr'));
+  const exportedOcrPackages = [];
+  const defaultOcrPackageIds = ['paddle-ppocrv5', 'kraken-htr', 'cnocr-doc', 'tesseract5'];
+  const requestedOcrPackageIds = process.env.SCRUTARIO_EXPORT_OCR_PACKAGE_IDS === undefined
+    ? defaultOcrPackageIds
+    : String(process.env.SCRUTARIO_EXPORT_OCR_PACKAGE_IDS || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+  for (const packageId of requestedOcrPackageIds) {
+    await ocr.install(packageId, logProgress(`ocr-install:${packageId}`));
+    const outputPath = path.join(outputDir, `${packageId.replace(/-/g, '_')}.socr`);
+    await ocr.exportOfflinePackage(packageId, outputPath, logProgress(`ocr:${packageId}`));
+    exportedOcrPackages.push(outputPath);
+  }
 
   const converter = new DocumentConverterManager(userDataDir);
   await converter.init();
@@ -37,15 +49,16 @@ async function main() {
     installBundledPackage: true
   });
   await training.init();
-  await training.exportTrainingPackage(path.join(outputDir, 'paddleocr_train.strain'), logProgress('train'));
+  const trainingPackagePath = path.join(outputDir, 'ocr_train.strain');
+  await training.exportTrainingPackage(trainingPackagePath, logProgress('train'));
 
   console.log(JSON.stringify({
     ok: true,
     outputDir,
     packages: [
-      path.join(outputDir, 'umi_paddle.socr'),
+      ...exportedOcrPackages,
       path.join(outputDir, 'doc_converter.sconv'),
-      path.join(outputDir, 'paddleocr_train.strain')
+      trainingPackagePath
     ]
   }, null, 2));
 }

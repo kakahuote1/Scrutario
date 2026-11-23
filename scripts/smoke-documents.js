@@ -69,6 +69,10 @@ async function main() {
   const pageTwo = await db.getPage(documentId, 2);
   assert(pageOne.ocr_text === '低置信页', 'mapped page retry overwrote unrelated page');
   assert(pageTwo.ocr_text === '第二页重试成功', 'mapped page retry did not update selected page');
+  await db.upsertSpecificPages(documentId, [2], [{ text: '', blocks: [] }], '', { preserveExistingOnEmpty: true });
+  const preservedPageTwo = await db.getPage(documentId, 2);
+  assert(preservedPageTwo.ocr_text === pageTwo.ocr_text, 'empty OCR checkpoint erased existing page text');
+  assert(preservedPageTwo.ocr_status === pageTwo.ocr_status, 'empty OCR checkpoint changed existing page status');
   const remainingIssues = await db.getOcrIssues(documentId);
   assert(remainingIssues.length === 1 && remainingIssues[0].page_number === 1, 'failed page was not cleared after retry');
 

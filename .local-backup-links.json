@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "windows_directory_links": [
+    {
+      "path": "tmp/js-baseline/dist",
+      "target": "../../dist"
+    },
+    {
+      "path": "tmp/js-baseline/test",
+      "target": "../../test"
+    },
+    {
+      "path": "tmp/js-baseline/vendor",
+      "target": "../../vendor"
+    }
+  ],
+  "note": "All link targets are inside this repository snapshot. Recreate these directory aliases after checkout if needed."
+}

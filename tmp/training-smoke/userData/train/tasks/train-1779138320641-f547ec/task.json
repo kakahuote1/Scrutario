@@ -1,0 +1,77 @@
+{
+  "id": "train-1779138320641-f547ec",
+  "status": "succeeded",
+  "trainingKind": "correction-layer",
+  "datasetId": "dataset-1779138318266-4066e7",
+  "datasetName": "烟测训练集",
+  "sampleCount": 20,
+  "validationCount": 4,
+  "modelName": "matrix-cnocr-doc",
+  "action": "save-as",
+  "saveAsPath": "",
+  "baseModelId": "cnocr-doc",
+  "description": "",
+  "applicableTo": "",
+  "notes": "",
+  "estimatedSeconds": 245,
+  "createdAt": "2026-05-18T21:05:20.694Z",
+  "updatedAt": "2026-05-18T21:05:21.120Z",
+  "progress": {
+    "stage": "training_done",
+    "message": "训练完成",
+    "percent": 100,
+    "elapsedSeconds": 0,
+    "etaSeconds": 0,
+    "estimatedSeconds": 245
+  },
+  "logs": [
+    "2026-05-18T21:05:20.896Z training_prepare 准备训练数据",
+    "2026-05-18T21:05:20.898Z training_validate 验证 20 条训练样本",
+    "2026-05-18T21:05:20.989Z training_run 执行最小训练流程",
+    "2026-05-18T21:05:21.086Z training_export 导出训练模型",
+    "2026-05-18T21:05:21.086Z training_done 训练完成",
+    "2026-05-18T21:05:21.114Z training_done 训练完成"
+  ],
+  "result": {
+    "format": "scrutario.trained-model",
+    "version": 1,
+    "id": "trained-1779138321099-85cdfa",
+    "name": "matrix-cnocr-doc",
+    "baseModelId": "cnocr-doc",
+    "basePackageId": "cnocr-doc",
+    "trainingKind": "correction-layer",
+    "modelKind": "correction-layer",
+    "datasetId": "dataset-1779138318266-4066e7",
+    "datasetName": "烟测训练集",
+    "sampleCount": 20,
+    "validationCount": 4,
+    "action": "save-as",
+    "availableInOcr": true,
+    "activationBlockedReason": "",
+    "description": "训练样本生成的 OCR 文字识别模型。",
+    "applicableTo": "只建议用于同一刻本、同一字体或相似扫描来源?",
+    "notes": "",
+    "profilePatch": {
+      "trainedModelDir": "D:\\cursor\\workplace\\search\\tmp\\training-smoke\\userData\\train\\models\\trained-1779138321099-85cdfa\\payload"
+    },
+    "capability": {
+      "speed": "中等",
+      "accuracy": "随训练数据变化",
+      "modes": [
+        "fast",
+        "balanced",
+        "accurate"
+      ]
+    },
+    "validation": {
+      "sampleCount": 20,
+      "beforeErrorRate": 0.2,
+      "afterErrorRate": 0.18,
+      "conclusion": "轻微改善",
+      "validationCount": 4,
+      "improvement": "minor",
+      "autoEnableAllowed": true
+    },
+    "createdAt": "2026-05-18T21:05:21.111Z"
+  }
+}

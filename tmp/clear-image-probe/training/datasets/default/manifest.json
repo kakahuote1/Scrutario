@@ -1,0 +1,9 @@
+{
+  "format": "guji-training-dataset",
+  "version": 1,
+  "id": "default",
+  "name": "默认训练集",
+  "createdAt": "2026-05-14T13:39:37.315Z",
+  "updatedAt": "2026-05-14T13:39:37.319Z",
+  "samples": []
+}

@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "step": "uiInteractions",
+  "error": "rule PDF preview is vertically compressed or not preserving page ratio",
+  "stack": "Error: rule PDF preview is vertically compressed or not preserving page ratio"
+}

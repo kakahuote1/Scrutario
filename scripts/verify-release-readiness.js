@@ -164,18 +164,42 @@ function assertNoRailAnimation(cssText, label) {
 }
 
 async function verifyFrontendAndStartupContracts() {
+  const indexHtml = await fs.readFile(path.join(root, 'src', 'renderer', 'index.html'), 'utf8');
   const studioCss = await fs.readFile(path.join(root, 'src', 'renderer', 'studio-ui.css'), 'utf8');
+  const trainingCss = await fs.readFile(path.join(root, 'src', 'renderer', 'training-window.css'), 'utf8');
   const desktopCss = await fs.readFile(path.join(root, 'src', 'renderer', 'desktop-ui.css'), 'utf8');
   const stylesCss = await fs.readFile(path.join(root, 'src', 'renderer', 'styles.css'), 'utf8');
-  assert(studioCss.includes('-webkit-app-region: drag'), 'window drag region is missing');
+  const preloadTs = await fs.readFile(path.join(root, 'src', 'preload.ts'), 'utf8');
+  const rendererTs = await fs.readFile(path.join(root, 'src', 'renderer', 'renderer.ts'), 'utf8');
+  assert(indexHtml.includes('id="windowDragStrip"'), 'main window manual drag strip is missing');
+  assert(studioCss.includes('.window-drag-strip'), 'main window drag strip style is missing');
+  assert(/\.window-drag-strip[\s\S]{0,260}-webkit-app-region:\s*drag/.test(studioCss), 'main top drag strip is not draggable');
+  assert(/body::before[\s\S]{0,260}-webkit-app-region:\s*drag/.test(studioCss), 'main top pseudo titlebar region is not draggable');
+  assert(/\.topbar[\s\S]{0,160}-webkit-app-region:\s*drag/.test(studioCss), 'main activity rail background is not draggable');
+  assert(preloadTs.includes('windowDrag:start'), 'manual window drag preload bridge is missing');
+  assert(rendererTs.includes('startNativeWindowDrag'), 'manual window drag renderer handler is missing');
+  assert(rendererTs.includes('#windowDragStrip'), 'manual top titlebar drag strip is not part of renderer drag handles');
+  assert(/\.topbar[\s\S]{0,220}height:\s*100%/.test(studioCss), 'activity rail can overflow the visible window height');
   assert(studioCss.includes('-webkit-app-region: no-drag'), 'interactive no-drag region is missing');
+  assert(preloadTs.includes('importWizard:show'), 'detached import wizard preload bridge is missing');
+  assert(preloadTs.includes('importFlow:show'), 'detached import flow preload bridge is missing');
+  assert(/\.app-header[\s\S]{0,320}-webkit-app-region:\s*drag/.test(trainingCss), 'training window header is not draggable');
+  assert(trainingCss.includes('-webkit-app-region: no-drag'), 'training window interactive no-drag region is missing');
   assertNoRailAnimation(studioCss, 'studio-ui.css');
   assertNoRailAnimation(desktopCss, 'desktop-ui.css');
   assertNoRailAnimation(stylesCss, 'styles.css');
 
   const mainTs = await fs.readFile(path.join(root, 'src', 'main', 'main.ts'), 'utf8');
+  assert(mainTs.includes("ipcMain.on('windowDrag:start'"), 'manual window drag main-process handler is missing');
+  assert(mainTs.includes("ipcMain.handle('importWizard:show'"), 'detached import wizard main-process handler is missing');
+  assert(mainTs.includes("ipcMain.handle('importFlow:show'"), 'detached import flow main-process handler is missing');
+  assert(mainTs.includes('runMainWindowChromeSmoke'), 'top titlebar drag smoke test is missing');
+  assert(mainTs.includes('runDetachedImportWizardSmoke'), 'detached import wizard smoke test is missing');
+  assert(mainTs.includes('runDetachedImportFlowSmoke'), 'detached import flow smoke test is missing');
   assert(mainTs.includes('options.deferLoad'), 'startup deferLoad path missing');
   assert(mainTs.includes('waitForStartupWindowPaint'), 'startup paint wait missing');
+  assert(mainTs.includes('SCRUTARIO_SMOKE_FIRST_LAUNCH'), 'first-launch startup smoke hook is missing');
+  assert(await exists(path.join(root, 'scripts', 'smoke-first-launch.js')), 'first-launch smoke test is missing');
   assert(/waitForStartupWindowPaint\(timeoutMs\s*=\s*1200\)/.test(mainTs), 'startup paint timeout should stay bounded');
   assert(/setTimeout\(\(\)\s*=>\s*finish\(false\),\s*1200\)/.test(mainTs), 'startup splash load timeout should stay bounded');
 }

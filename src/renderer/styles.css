@@ -3036,6 +3036,16 @@ body.ocr-task-visible #readerPage .proofread-grid {
   overflow: auto;
 }
 
+#importDialog .dialog-actions {
+  position: sticky;
+  bottom: -22px;
+  z-index: 3;
+  margin: 4px -22px -22px;
+  padding: 12px 22px 22px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
 dialog.import-dialog,
 dialog.scan-rules-dialog {
   z-index: 10000;

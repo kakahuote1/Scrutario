@@ -1,0 +1,6 @@
+2026-05-18T21:05:20.344Z training_prepare 准备训练数据
+2026-05-18T21:05:20.346Z training_validate 验证 20 条训练样本
+2026-05-18T21:05:20.431Z training_run 执行最小训练流程
+2026-05-18T21:05:20.530Z training_export 导出训练模型
+2026-05-18T21:05:20.530Z training_done 训练完成
+2026-05-18T21:05:20.558Z training_done 训练完成

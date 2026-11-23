@@ -1,0 +1,77 @@
+{
+  "id": "train-1779138319046-f94c63",
+  "status": "succeeded",
+  "trainingKind": "correction-layer",
+  "datasetId": "dataset-1779138318266-4066e7",
+  "datasetName": "烟测训练集",
+  "sampleCount": 20,
+  "validationCount": 4,
+  "modelName": "烟测训练模型",
+  "action": "replace",
+  "saveAsPath": "",
+  "baseModelId": "paddle-ppocrv5",
+  "description": "",
+  "applicableTo": "",
+  "notes": "",
+  "estimatedSeconds": 245,
+  "createdAt": "2026-05-18T21:05:19.094Z",
+  "updatedAt": "2026-05-18T21:05:19.506Z",
+  "progress": {
+    "stage": "training_done",
+    "message": "训练完成",
+    "percent": 100,
+    "elapsedSeconds": 0,
+    "etaSeconds": 0,
+    "estimatedSeconds": 245
+  },
+  "logs": [
+    "2026-05-18T21:05:19.269Z training_prepare 准备训练数据",
+    "2026-05-18T21:05:19.270Z training_validate 验证 20 条训练样本",
+    "2026-05-18T21:05:19.360Z training_run 执行最小训练流程",
+    "2026-05-18T21:05:19.459Z training_export 导出训练模型",
+    "2026-05-18T21:05:19.459Z training_done 训练完成",
+    "2026-05-18T21:05:19.499Z training_done 训练完成"
+  ],
+  "result": {
+    "format": "scrutario.trained-model",
+    "version": 1,
+    "id": "trained-1779138319470-0cf0f8",
+    "name": "烟测训练模型",
+    "baseModelId": "paddle-ppocrv5",
+    "basePackageId": "paddle-ppocrv5",
+    "trainingKind": "correction-layer",
+    "modelKind": "correction-layer",
+    "datasetId": "dataset-1779138318266-4066e7",
+    "datasetName": "烟测训练集",
+    "sampleCount": 20,
+    "validationCount": 4,
+    "action": "replace",
+    "availableInOcr": true,
+    "activationBlockedReason": "",
+    "description": "训练样本生成的 OCR 文字识别模型。",
+    "applicableTo": "只建议用于同一刻本、同一字体或相似扫描来源?",
+    "notes": "",
+    "profilePatch": {
+      "trainedModelDir": "D:\\cursor\\workplace\\search\\tmp\\training-smoke\\userData\\train\\models\\trained-1779138319470-0cf0f8\\payload"
+    },
+    "capability": {
+      "speed": "中等",
+      "accuracy": "随训练数据变化",
+      "modes": [
+        "fast",
+        "balanced",
+        "accurate"
+      ]
+    },
+    "validation": {
+      "sampleCount": 20,
+      "beforeErrorRate": 0.2,
+      "afterErrorRate": 0.18,
+      "conclusion": "轻微改善",
+      "validationCount": 4,
+      "improvement": "minor",
+      "autoEnableAllowed": true
+    },
+    "createdAt": "2026-05-18T21:05:19.481Z"
+  }
+}

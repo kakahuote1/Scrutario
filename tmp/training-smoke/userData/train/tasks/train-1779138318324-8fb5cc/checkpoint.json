@@ -1,0 +1,13 @@
+{
+  "taskId": "train-1779138318324-8fb5cc",
+  "status": "succeeded",
+  "progress": {
+    "stage": "training_done",
+    "message": "训练完成",
+    "percent": 100,
+    "elapsedSeconds": 0,
+    "etaSeconds": 0,
+    "estimatedSeconds": 75
+  },
+  "updatedAt": "2026-05-18T21:05:18.793Z"
+}

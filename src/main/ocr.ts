@@ -4,7 +4,7 @@ const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { PDFDocument } = require('pdf-lib');
 const { cleanTextLine } = require('./text-clean');
-const { mapPreparedPagesToOriginal, preparePdfForScanRules } = require('./scan-rules');
+const { mapPreparedPagesToOriginal, normalizeScanRules, preparePdfForScanRules } = require('./scan-rules');
 const { runPdfWorker } = require('./pdf-worker-host');
 
 let electronApp = null;
@@ -80,6 +80,19 @@ function resolveChunkOptions(options: LooseObject = {}) {
     targetBytes,
     tempRoot: options.tempRoot || getDefaultTempRoot()
   };
+}
+
+function resolveWritingDirectionFromScanRules(scanRules): string {
+  try {
+    const normalized = normalizeScanRules(scanRules || {});
+    if (!normalized?.enabled) return '';
+    if (normalized.direction) return normalized.direction;
+    const profiles = Array.isArray(normalized.profiles) ? normalized.profiles : [];
+    const profile = profiles.find((item) => item?.direction);
+    return profile?.direction || '';
+  } catch {
+    return '';
+  }
 }
 
 async function waitForOcrTurn(options: LooseObject = {}, cancelMessage = 'OCR 已取消') {
@@ -240,7 +253,7 @@ function truncateOutput(text, maxLength = 4000) {
 
 function runProcessCapture(command, args, options: LooseObject = {}): Promise<LooseObject> {
   return new Promise((resolve, reject) => {
-    const { timeoutMs, shouldCancel, ...spawnOptions } = options;
+    const { timeoutMs, shouldCancel, onStdoutLine, ...spawnOptions } = options;
     const child = spawn(command, args, {
       ...spawnOptions,
       windowsHide: true,
@@ -248,6 +261,9 @@ function runProcessCapture(command, args, options: LooseObject = {}): Promise<Lo
     });
     let stdout = '';
     let stderr = '';
+    let stdoutLineBuffer = '';
+    let lineError = null;
+    let lineTask = Promise.resolve();
     let timer = null;
     let cancelTimer = null;
     let settled = false;
@@ -282,8 +298,26 @@ function runProcessCapture(command, args, options: LooseObject = {}): Promise<Lo
       }, 500);
       cancelTimer.unref?.();
     }
+    const emitStdoutLine = (line) => {
+      if (typeof onStdoutLine !== 'function') return;
+      lineTask = lineTask
+        .then(() => onStdoutLine(line))
+        .catch((error) => {
+          if (!lineError) lineError = error;
+        });
+    };
+
     child.stdout.on('data', (chunk) => {
-      stdout += chunk.toString('utf8');
+      const text = chunk.toString('utf8');
+      stdout += text;
+      if (typeof onStdoutLine === 'function') {
+        stdoutLineBuffer += text;
+        const lines = stdoutLineBuffer.split(/\r?\n/);
+        stdoutLineBuffer = lines.pop() || '';
+        for (const line of lines) {
+          if (line.trim()) emitStdoutLine(line);
+        }
+      }
     });
     child.stderr.on('data', (chunk) => {
       stderr += chunk.toString('utf8');
@@ -291,10 +325,18 @@ function runProcessCapture(command, args, options: LooseObject = {}): Promise<Lo
     child.on('error', (error) => {
       rejectOnce(error);
     });
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       if (settled) return;
       settled = true;
       cleanup();
+      if (typeof onStdoutLine === 'function' && stdoutLineBuffer.trim()) {
+        emitStdoutLine(stdoutLineBuffer);
+      }
+      await lineTask;
+      if (lineError) {
+        reject(lineError);
+        return;
+      }
       if (code === 0) resolve({ stdout, stderr });
       else reject(new Error(truncateOutput(stderr || stdout || `OCR 子进程退出码 ${code}`)));
     });
@@ -310,6 +352,96 @@ function textFromOcrBlocks(blocks) {
     if (line) lines.push(line);
   }
   return lines.join('\n');
+}
+
+function cjkCharCount(value) {
+  const matches = String(value || '').match(/[\u3400-\u9fff\uf900-\ufaff]/g);
+  return matches ? matches.length : 0;
+}
+
+function averageBlockScore(blocks) {
+  const scores = (Array.isArray(blocks) ? blocks : [])
+    .map((block) => Number(block?.score))
+    .filter((score) => Number.isFinite(score));
+  if (!scores.length) return null;
+  return scores.reduce((sum, score) => sum + score, 0) / scores.length;
+}
+
+function ocrPageText(page: LooseObject = {}) {
+  return String(page.text || textFromOcrBlocks(page.blocks || '') || '');
+}
+
+function isLowQualityOcrPage(page: LooseObject = {}, quality: LooseObject = {}) {
+  const text = ocrPageText(page).replace(/\s+/g, '');
+  const blocks = Array.isArray(page.blocks) ? page.blocks : [];
+  if (!text || !blocks.length) return true;
+  const score = averageBlockScore(blocks);
+  const minScore = Number.isFinite(Number(quality.minScore)) ? Number(quality.minScore) : 0.08;
+  if (score !== null && score <= minScore) return true;
+  if (quality.expectCjk) {
+    const cjk = cjkCharCount(text);
+    const minCjk = Number.isFinite(Number(quality.minCjkChars)) ? Number(quality.minCjkChars) : 6;
+    const minRatio = Number.isFinite(Number(quality.minCjkRatio)) ? Number(quality.minCjkRatio) : 0.18;
+    if (cjk < minCjk || cjk / Math.max(1, text.length) < minRatio) return true;
+  }
+  return false;
+}
+
+function markOcrPageQuality(page: LooseObject = {}, quality: LooseObject = {}) {
+  const text = ocrPageText(page).replace(/\s+/g, '');
+  const blocks = Array.isArray(page.blocks) ? page.blocks : [];
+  if (!isLowQualityOcrPage(page, quality)) {
+    return {
+      ...page,
+      status: page.status || 'done',
+      error: page.error || ''
+    };
+  }
+  if (!text || !blocks.length) {
+    return {
+      ...page,
+      status: 'empty',
+      error: page.error || '当前模型没有识别出文字'
+    };
+  }
+  if (quality.expectCjk) {
+    const cjk = cjkCharCount(text);
+    return {
+      ...page,
+      status: 'low_quality',
+      error: page.error || `识别结果与当前资料不匹配，中文字符过少：${cjk}/${text.length}`
+    };
+  }
+  return {
+    ...page,
+    status: 'low_quality',
+    error: page.error || '识别结果置信度过低'
+  };
+}
+
+function mapPreparedProgressEvent(event: LooseObject = {}, pageMap: number[] = [], selectedTotal = 0, originalTotal = 0) {
+  if (!Array.isArray(pageMap) || !pageMap.length) return event;
+  const mapPageNumber = (pageNumber) => {
+    const index = Number(pageNumber) - 1;
+    return Number.isInteger(index) && index >= 0 && index < pageMap.length
+      ? pageMap[index]
+      : Number(pageNumber);
+  };
+  const mapped: LooseObject = {
+    ...event,
+    total: selectedTotal || event.total,
+    originalTotal: originalTotal || event.originalTotal
+  };
+  if (Array.isArray(event.pageNumbers) && event.pageNumbers.length) {
+    mapped.pageNumbers = event.pageNumbers.map(mapPageNumber).filter((pageNumber) => Number.isInteger(pageNumber) && pageNumber > 0);
+  }
+  if (Number.isInteger(Number(event.startPage))) {
+    mapped.startPage = mapPageNumber(event.startPage);
+  }
+  if (Number.isInteger(Number(event.endPage))) {
+    mapped.endPage = mapPageNumber(event.endPage);
+  }
+  return mapped;
 }
 
 function blockBounds(box) {
@@ -785,47 +917,83 @@ class UmiOcrService {
   }
 
   async ocrPdf(pdfPath, options: LooseObject = {}, progress?: ProgressCallback) {
-    const prepared = await preparePdfForScanRules(pdfPath, options.scanRules || {}, {
-      tempRoot: options.tempRoot || getDefaultTempRoot(),
-      shouldCancel: options.shouldCancel,
-      waitIfPaused: options.waitIfPaused,
+    const inferredWritingDirection = options.writingDirection || resolveWritingDirectionFromScanRules(options.scanRules || {});
+    const baseOptions = inferredWritingDirection
+      ? { ...options, writingDirection: inferredWritingDirection }
+      : options;
+    const prepared = await preparePdfForScanRules(pdfPath, baseOptions.scanRules || {}, {
+      tempRoot: baseOptions.tempRoot || getDefaultTempRoot(),
+      shouldCancel: baseOptions.shouldCancel,
+      waitIfPaused: baseOptions.waitIfPaused,
       progress
     });
 
     try {
-      let preparedOptions = options;
+      let preparedOptions = baseOptions;
       if (prepared.pageMap) {
-        progress?.({
-          stage: 'ocr_rules_applied',
-          processed: prepared.pageMap.length,
-          total: prepared.totalPages,
-          message: `扫描规则已应用：${prepared.pageMap.length}/${prepared.totalPages} 页`
-        });
+        const selectedTotal = prepared.pageMap.length;
+        const mapPreparedCallbackPages = (startPage, pageCount, pages = []) => {
+          const pageNumbers = prepared.pageMap.slice(startPage - 1, startPage - 1 + pageCount);
+          const pageTransforms = Array.isArray(prepared.pageTransforms)
+            ? prepared.pageTransforms.slice(startPage - 1, startPage - 1 + pageCount)
+            : null;
+          const mappedPages = mapPreparedPagesToOriginal(
+            pages,
+            pageNumbers,
+            prepared.totalPages || 0,
+            pageTransforms
+          );
+          return {
+            pageNumbers,
+            pages: pageNumbers.map((pageNumber) => mappedPages[pageNumber - 1] || { text: '', blocks: [] })
+          };
+        };
         preparedOptions = {
-          ...options,
-          onChunkDone: typeof options.onChunkDone === 'function'
+          ...baseOptions,
+          onChunkDone: typeof baseOptions.onChunkDone === 'function'
             ? async (chunk) => {
-              const pageNumbers = prepared.pageMap.slice(chunk.startPage - 1, chunk.startPage - 1 + chunk.pageCount);
-              await options.onChunkDone({
+              const mapped = mapPreparedCallbackPages(chunk.startPage, chunk.pageCount, chunk.pages || []);
+              await baseOptions.onChunkDone({
                 ...chunk,
-                pageNumbers,
-                originalStartPage: pageNumbers[0] || chunk.startPage
+                pageNumbers: mapped.pageNumbers,
+                pages: mapped.pages,
+                originalStartPage: mapped.pageNumbers[0] || chunk.startPage,
+                processedSelected: chunk.startPage + chunk.pageCount - 1,
+                selectedTotal
               });
             }
-            : options.onChunkDone,
-          onChunkError: typeof options.onChunkError === 'function'
+            : baseOptions.onChunkDone,
+          onChunkError: typeof baseOptions.onChunkError === 'function'
             ? async (chunk) => {
               const pageNumbers = prepared.pageMap.slice(chunk.startPage - 1, chunk.startPage - 1 + chunk.pageCount);
-              await options.onChunkError({
+              await baseOptions.onChunkError({
                 ...chunk,
                 pageNumbers,
-                originalStartPage: pageNumbers[0] || chunk.startPage
+                originalStartPage: pageNumbers[0] || chunk.startPage,
+                processedSelected: chunk.startPage + chunk.pageCount - 1,
+                selectedTotal
               });
             }
-            : options.onChunkError
+            : baseOptions.onChunkError,
+          onPageDone: typeof baseOptions.onPageDone === 'function'
+            ? async (page) => {
+              const mapped = mapPreparedCallbackPages(page.startPage, page.pageCount, page.pages || []);
+              await baseOptions.onPageDone({
+                ...page,
+                pageNumbers: mapped.pageNumbers,
+                pages: mapped.pages,
+                originalStartPage: mapped.pageNumbers[0] || page.startPage,
+                processedSelected: page.startPage + page.pageCount - 1,
+                selectedTotal
+              });
+            }
+            : baseOptions.onPageDone
         };
       }
-      const pages = await this.ocrPreparedPdf(prepared.pdfPath, preparedOptions, progress);
+      const preparedProgress = prepared.pageMap
+        ? (event) => progress?.(mapPreparedProgressEvent(event, prepared.pageMap, prepared.pageMap.length, prepared.totalPages || 0))
+        : progress;
+      const pages = await this.ocrPreparedPdf(prepared.pdfPath, preparedOptions, preparedProgress);
       return mapPreparedPagesToOriginal(pages, prepared.pageMap, prepared.totalPages, prepared.pageTransforms);
     } finally {
       await prepared.cleanup();
@@ -860,6 +1028,44 @@ class PythonOcrService {
       ? profile.runnerMode
       : descriptor.pythonEngine;
     const startedAt = Date.now();
+    const pagesByNumber = new Map();
+    const pageDurations = new Map();
+    const emittedPages = new Set();
+    const qualityPolicy = options.qualityPolicy || options.fallbackQuality || {};
+    const fallbackQuality = options.fallbackQuality || qualityPolicy;
+    const handlePageDone = async (event) => {
+      const pageNumber = Number(event.page);
+      if (!pageNumbers.includes(pageNumber)) return;
+      const blocks = normalizeOcrBlocks(event.blocks);
+      const page = {
+        text: String(event.text || textFromOcrBlocks(blocks)),
+        blocks
+      };
+      pagesByNumber.set(pageNumber, page);
+      pageDurations.set(pageNumber, Number(event.durationMs || 0));
+      progress?.({
+        stage: 'ocr_running',
+        processed: pageNumber,
+        total: Number(options.totalPages || 0),
+        pageNumbers: [pageNumber],
+        startPage: pageNumber,
+        endPage: pageNumber,
+        message: `${descriptor.packageName} 已识别第 ${pageNumber} 页`
+      });
+    };
+    const emitFinalPage = async (pageNumber, page) => {
+      if (emittedPages.has(pageNumber)) return;
+      emittedPages.add(pageNumber);
+      if (typeof options.onPageDone === 'function') {
+        await options.onPageDone({
+          startPage: pageNumber,
+          pageCount: 1,
+          pageNumbers: [pageNumber],
+          pages: [page],
+          durationMs: Number(pageDurations.get(pageNumber) || 0)
+        });
+      }
+    };
     const result = await runProcessCapture(descriptor.pythonPath, [
       descriptor.runnerPath,
       '--engine',
@@ -882,18 +1088,124 @@ class PythonOcrService {
       timeoutMs: effectiveEngine === 'paddle-vl'
         ? 60 * 60 * 1000
         : 30 * 60 * 1000,
-      shouldCancel: options.shouldCancel
+      shouldCancel: options.shouldCancel,
+      onStdoutLine: async (line) => {
+        const event = safeJson(line);
+        if (event?.event === 'page_done') {
+          await handlePageDone(event);
+        }
+      }
     });
     const payload = JSON.parse(result.stdout.trim().split(/\r?\n/).pop() || '{}');
     if (!payload.ok) {
       throw new Error(payload.error || 'Python OCR 未返回有效结果?');
     }
-    const pagesByNumber = new Map();
     for (const page of Array.isArray(payload.pages) ? payload.pages : []) {
-      pagesByNumber.set(Number(page.page), {
-        text: textFromOcrBlocks(normalizeOcrBlocks(page.blocks)),
-        blocks: normalizeOcrBlocks(page.blocks)
+      const pageNumber = Number(page.page);
+      const blocks = normalizeOcrBlocks(page.blocks);
+      const blockText = textFromOcrBlocks(blocks);
+      const explicitText = String(page.text || '').trim();
+      const finalPage = {
+        text: explicitText || blockText,
+        blocks
+      };
+      const existingPage = pagesByNumber.get(pageNumber);
+      const finalHasContent = Boolean(finalPage.text.trim()) || blocks.length > 0;
+      const existingHasContent = Boolean(String(existingPage?.text || '').trim()) || (Array.isArray(existingPage?.blocks) && existingPage.blocks.length > 0);
+      if (!finalHasContent && existingHasContent) {
+        continue;
+      }
+      pagesByNumber.set(pageNumber, finalPage);
+    }
+    const fallbackPackageId = String(options.fallbackPackageId || '').trim();
+    const fallbackPageNumbers = fallbackPackageId && fallbackPackageId !== descriptor.packageId
+      ? pageNumbers.filter((pageNumber) => isLowQualityOcrPage(pagesByNumber.get(pageNumber), qualityPolicy))
+      : [];
+    if (fallbackPageNumbers.length) {
+      const fallbackDescriptor = await this.packageManager.getEngineDescriptor(fallbackPackageId);
+      const fallbackProfile = options.fallbackProfile || {};
+      const fallbackEngine = fallbackProfile.runnerMode && fallbackProfile.runnerMode !== 'paddleocr'
+        ? fallbackProfile.runnerMode
+        : fallbackDescriptor.pythonEngine;
+      const accepted = new Set();
+      progress?.({
+        stage: 'ocr_quality_retry',
+        processed: pageNumbers[0],
+        total: Number(options.totalPages || 0),
+        pageNumbers: fallbackPageNumbers,
+        startPage: fallbackPageNumbers[0],
+        endPage: fallbackPageNumbers[fallbackPageNumbers.length - 1],
+        message: `${descriptor.packageName} result is low quality; retrying ${fallbackPageNumbers.length} page(s) with ${fallbackDescriptor.packageName}`
       });
+      const acceptFallbackPage = async (event, durationMs = 0) => {
+        const pageNumber = Number(event.page);
+        if (!fallbackPageNumbers.includes(pageNumber)) return;
+        const blocks = normalizeOcrBlocks(event.blocks);
+        const fallbackPage = {
+          text: String(event.text || textFromOcrBlocks(blocks)),
+          blocks
+        };
+        pageDurations.set(pageNumber, durationMs || Number(event.durationMs || 0));
+        if (isLowQualityOcrPage(fallbackPage, fallbackQuality)) return;
+        pagesByNumber.set(pageNumber, fallbackPage);
+        accepted.add(pageNumber);
+        progress?.({
+          stage: 'ocr_quality_retry_done',
+          processed: pageNumber,
+          total: Number(options.totalPages || 0),
+          pageNumbers: [pageNumber],
+          startPage: pageNumber,
+          endPage: pageNumber,
+          message: `${fallbackDescriptor.packageName} fixed page ${pageNumber}`
+        });
+      };
+      const fallbackResult = await runProcessCapture(fallbackDescriptor.pythonPath, [
+        fallbackDescriptor.runnerPath,
+        '--engine',
+        fallbackEngine,
+        '--package-dir',
+        fallbackDescriptor.packageDir,
+        '--pdf',
+        pdfPath,
+        '--pages',
+        fallbackPageNumbers.join(','),
+        '--dpi',
+        String(Math.max(120, Math.min(360, Number(options.fallbackDpi || fallbackProfile.dpi || options.dpi || profile.dpi || 260)))),
+        '--direction',
+        options.fallbackWritingDirection || fallbackProfile.writingDirection || options.writingDirection || profile.writingDirection || 'horizontal-ltr',
+        '--profile-json',
+        JSON.stringify(fallbackProfile)
+      ], {
+        cwd: fallbackDescriptor.packageDir,
+        env: fallbackDescriptor.env || process.env,
+        timeoutMs: fallbackEngine === 'paddle-vl'
+          ? 60 * 60 * 1000
+          : 30 * 60 * 1000,
+        shouldCancel: options.shouldCancel,
+        onStdoutLine: async (line) => {
+          const event = safeJson(line);
+          if (event?.event === 'page_done') {
+            await acceptFallbackPage(event, Number(event.durationMs || 0));
+          }
+        }
+      });
+      const fallbackPayload = JSON.parse(fallbackResult.stdout.trim().split(/\r?\n/).pop() || '{}');
+      if (!fallbackPayload.ok) {
+        throw new Error(fallbackPayload.error || 'Python OCR quality retry failed');
+      }
+      for (const page of Array.isArray(fallbackPayload.pages) ? fallbackPayload.pages : []) {
+        const pageNumber = Number(page.page);
+        if (accepted.has(pageNumber)) continue;
+        await acceptFallbackPage(page, 0);
+      }
+    }
+    for (const pageNumber of pageNumbers) {
+      const page = pagesByNumber.get(pageNumber) || { text: '', blocks: [] };
+      const finalPage = Object.keys(qualityPolicy || {}).length
+        ? markOcrPageQuality(page, qualityPolicy)
+        : page;
+      pagesByNumber.set(pageNumber, finalPage);
+      await emitFinalPage(pageNumber, finalPage);
     }
     progress?.({
       stage: 'ocr_running',
@@ -918,7 +1230,7 @@ class PythonOcrService {
       shouldCancel: options.shouldCancel
     });
     await waitForOcrTurn(options);
-    const chunkSize = Math.max(1, Math.min(10, positiveInteger(options.chunkMaxPages, 2)));
+    const chunkSize = Math.max(1, Math.min(24, positiveInteger(options.chunkMaxPages, 2)));
     const pages: any[] = Array.from({ length: totalPages }, () => ({ text: '', blocks: [] }));
     const errors = [];
 
@@ -949,6 +1261,14 @@ class PythonOcrService {
     ));
     let nextChunkIndex = 0;
     let completedPages = 0;
+    let consecutiveLowQualityPages = 0;
+    let lowQualityPageCount = 0;
+    const qualityPolicy = options.qualityPolicy || {};
+    const hasQualityPolicy = Object.keys(qualityPolicy || {}).length > 0;
+    const maxConsecutiveLowQualityPages = Math.max(0, positiveInteger(
+      qualityPolicy.maxConsecutiveLowQualityPages || process.env.SCRUTARIO_OCR_MAX_CONSECUTIVE_LOW_QUALITY_PAGES,
+      0
+    ));
 
     const runChunk = async (chunkInfo) => {
       await waitForOcrTurn(options);
@@ -1020,6 +1340,19 @@ class PythonOcrService {
         });
       }
       completedPages += pageNumbers.length;
+      if (hasQualityPolicy) {
+        for (const page of chunkPages) {
+          const lowQuality = isLowQualityOcrPage(page, qualityPolicy)
+            || page?.status === 'empty'
+            || page?.status === 'low_quality';
+          if (lowQuality) {
+            consecutiveLowQualityPages += 1;
+            lowQualityPageCount += 1;
+          } else {
+            consecutiveLowQualityPages = 0;
+          }
+        }
+      }
       progress?.({
         stage: 'ocr_running',
         processed: completedPages,
@@ -1028,6 +1361,18 @@ class PythonOcrService {
         chunkTotal,
         message: `${descriptor.packageName} 已完成 ${completedPages}/${totalPages} 页`
       });
+      if (
+        hasQualityPolicy
+        && maxConsecutiveLowQualityPages > 0
+        && consecutiveLowQualityPages >= maxConsecutiveLowQualityPages
+        && completedPages < totalPages
+      ) {
+        const reason = qualityPolicy.abortMessage
+          || `${descriptor.packageName} 连续 ${consecutiveLowQualityPages} 页没有得到可用中文结果，已停止当前 OCR`;
+        const error = new Error(`${reason}。建议切换更适合中文古籍的 OCR 能力，或重新设置扫描规则后重试`);
+        (error as any).lowQualityPageCount = lowQualityPageCount;
+        throw error;
+      }
       await idleBetweenChunks(options);
     };
 
@@ -1045,47 +1390,83 @@ class PythonOcrService {
   }
 
   async ocrPdf(pdfPath, options: LooseObject = {}, progress?: ProgressCallback) {
-    const prepared = await preparePdfForScanRules(pdfPath, options.scanRules || {}, {
-      tempRoot: options.tempRoot || getDefaultTempRoot(),
-      shouldCancel: options.shouldCancel,
-      waitIfPaused: options.waitIfPaused,
+    const inferredWritingDirection = options.writingDirection || resolveWritingDirectionFromScanRules(options.scanRules || {});
+    const baseOptions = inferredWritingDirection
+      ? { ...options, writingDirection: inferredWritingDirection }
+      : options;
+    const prepared = await preparePdfForScanRules(pdfPath, baseOptions.scanRules || {}, {
+      tempRoot: baseOptions.tempRoot || getDefaultTempRoot(),
+      shouldCancel: baseOptions.shouldCancel,
+      waitIfPaused: baseOptions.waitIfPaused,
       progress
     });
 
     try {
-      let preparedOptions = options;
+      let preparedOptions = baseOptions;
       if (prepared.pageMap) {
-        progress?.({
-          stage: 'ocr_rules_applied',
-          processed: prepared.pageMap.length,
-          total: prepared.totalPages,
-          message: `扫描规则已应用：${prepared.pageMap.length}/${prepared.totalPages} 页`
-        });
+        const selectedTotal = prepared.pageMap.length;
+        const mapPreparedCallbackPages = (startPage, pageCount, pages = []) => {
+          const pageNumbers = prepared.pageMap.slice(startPage - 1, startPage - 1 + pageCount);
+          const pageTransforms = Array.isArray(prepared.pageTransforms)
+            ? prepared.pageTransforms.slice(startPage - 1, startPage - 1 + pageCount)
+            : null;
+          const mappedPages = mapPreparedPagesToOriginal(
+            pages,
+            pageNumbers,
+            prepared.totalPages || 0,
+            pageTransforms
+          );
+          return {
+            pageNumbers,
+            pages: pageNumbers.map((pageNumber) => mappedPages[pageNumber - 1] || { text: '', blocks: [] })
+          };
+        };
         preparedOptions = {
-          ...options,
-          onChunkDone: typeof options.onChunkDone === 'function'
+          ...baseOptions,
+          onChunkDone: typeof baseOptions.onChunkDone === 'function'
             ? async (chunk) => {
-              const pageNumbers = prepared.pageMap.slice(chunk.startPage - 1, chunk.startPage - 1 + chunk.pageCount);
-              await options.onChunkDone({
+              const mapped = mapPreparedCallbackPages(chunk.startPage, chunk.pageCount, chunk.pages || []);
+              await baseOptions.onChunkDone({
                 ...chunk,
-                pageNumbers,
-                originalStartPage: pageNumbers[0] || chunk.startPage
+                pageNumbers: mapped.pageNumbers,
+                pages: mapped.pages,
+                originalStartPage: mapped.pageNumbers[0] || chunk.startPage,
+                processedSelected: chunk.startPage + chunk.pageCount - 1,
+                selectedTotal
               });
             }
-            : options.onChunkDone,
-          onChunkError: typeof options.onChunkError === 'function'
+            : baseOptions.onChunkDone,
+          onChunkError: typeof baseOptions.onChunkError === 'function'
             ? async (chunk) => {
               const pageNumbers = prepared.pageMap.slice(chunk.startPage - 1, chunk.startPage - 1 + chunk.pageCount);
-              await options.onChunkError({
+              await baseOptions.onChunkError({
                 ...chunk,
                 pageNumbers,
-                originalStartPage: pageNumbers[0] || chunk.startPage
+                originalStartPage: pageNumbers[0] || chunk.startPage,
+                processedSelected: chunk.startPage + chunk.pageCount - 1,
+                selectedTotal
               });
             }
-            : options.onChunkError
+            : baseOptions.onChunkError,
+          onPageDone: typeof baseOptions.onPageDone === 'function'
+            ? async (page) => {
+              const mapped = mapPreparedCallbackPages(page.startPage, page.pageCount, page.pages || []);
+              await baseOptions.onPageDone({
+                ...page,
+                pageNumbers: mapped.pageNumbers,
+                pages: mapped.pages,
+                originalStartPage: mapped.pageNumbers[0] || page.startPage,
+                processedSelected: page.startPage + page.pageCount - 1,
+                selectedTotal
+              });
+            }
+            : baseOptions.onPageDone
         };
       }
-      const pages = await this.ocrPreparedPdf(prepared.pdfPath, preparedOptions, progress);
+      const preparedProgress = prepared.pageMap
+        ? (event) => progress?.(mapPreparedProgressEvent(event, prepared.pageMap, prepared.pageMap.length, prepared.totalPages || 0))
+        : progress;
+      const pages = await this.ocrPreparedPdf(prepared.pdfPath, preparedOptions, preparedProgress);
       return mapPreparedPagesToOriginal(pages, prepared.pageMap, prepared.totalPages, prepared.pageTransforms);
     } finally {
       await prepared.cleanup();

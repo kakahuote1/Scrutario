@@ -1,0 +1,8 @@
+{
+  "id": "backup-paddle-ppocrv5-1779138319484",
+  "baseModelId": "paddle-ppocrv5",
+  "replacedBy": "trained-1779138319470-0cf0f8",
+  "createdAt": "2026-05-18T21:05:19.485Z",
+  "note": "训练替换前自动备份?实际基底模型文件由对应 OCR 能力包管理?",
+  "restoredAt": "2026-05-18T21:05:21.799Z"
+}

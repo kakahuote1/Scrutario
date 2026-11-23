@@ -1,0 +1,634 @@
+{
+  "format": "scrutario.dataset.local",
+  "version": 1,
+  "id": "dataset-1779138318266-4066e7",
+  "name": "烟测训练集",
+  "createdAt": "2026-05-18T21:05:18.270Z",
+  "updatedAt": "2026-05-18T21:05:22.158Z",
+  "samples": [
+    {
+      "id": "sample-1779138318281-2458d8",
+      "imageFile": "sample-1779138318281-2458d8.png",
+      "text": "古0",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 1,
+        "zoom": 1.2,
+        "rect": {
+          "x": 0.1,
+          "y": 0.2,
+          "width": 0.3,
+          "height": 0.08
+        },
+        "pixelRect": {
+          "x": 10,
+          "y": 20,
+          "width": 300,
+          "height": 80,
+          "source": "test"
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误0",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.283Z",
+      "updatedAt": "2026-05-18T21:05:18.283Z",
+      "trainedTaskIds": [
+        "train-1779138318324-8fb5cc",
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318293-efd5f4",
+      "imageFile": "sample-1779138318293-efd5f4.png",
+      "text": "古1",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 2,
+        "zoom": 1.2,
+        "rect": {
+          "x": 0.1,
+          "y": 0.2,
+          "width": 0.3,
+          "height": 0.08
+        },
+        "pixelRect": {
+          "x": 10,
+          "y": 20,
+          "width": 300,
+          "height": 80,
+          "source": "test"
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误1",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.295Z",
+      "updatedAt": "2026-05-18T21:05:18.295Z",
+      "trainedTaskIds": [
+        "train-1779138318324-8fb5cc",
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318303-0b6c3a",
+      "imageFile": "sample-1779138318303-0b6c3a.png",
+      "text": "古2",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 3,
+        "zoom": 1.2,
+        "rect": {
+          "x": 0.1,
+          "y": 0.2,
+          "width": 0.3,
+          "height": 0.08
+        },
+        "pixelRect": {
+          "x": 10,
+          "y": 20,
+          "width": 300,
+          "height": 80,
+          "source": "test"
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误2",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.305Z",
+      "updatedAt": "2026-05-18T21:05:18.305Z",
+      "trainedTaskIds": [
+        "train-1779138318324-8fb5cc",
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318843-b89c9c",
+      "imageFile": "sample-1779138318843-b89c9c.png",
+      "text": "古3",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 4,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误3",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.845Z",
+      "updatedAt": "2026-05-18T21:05:18.845Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318854-e0814d",
+      "imageFile": "sample-1779138318854-e0814d.png",
+      "text": "古4",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 5,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误4",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.857Z",
+      "updatedAt": "2026-05-18T21:05:18.857Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318867-48a8f3",
+      "imageFile": "sample-1779138318867-48a8f3.png",
+      "text": "古5",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 6,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误5",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.869Z",
+      "updatedAt": "2026-05-18T21:05:18.869Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318879-e8369e",
+      "imageFile": "sample-1779138318879-e8369e.png",
+      "text": "古6",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 7,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误6",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.881Z",
+      "updatedAt": "2026-05-18T21:05:18.881Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318892-3b919d",
+      "imageFile": "sample-1779138318892-3b919d.png",
+      "text": "古7",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 8,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误7",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.893Z",
+      "updatedAt": "2026-05-18T21:05:18.893Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318906-091d42",
+      "imageFile": "sample-1779138318906-091d42.png",
+      "text": "古8",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 9,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误8",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.908Z",
+      "updatedAt": "2026-05-18T21:05:18.908Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318919-a92266",
+      "imageFile": "sample-1779138318919-a92266.png",
+      "text": "古9",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 10,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误9",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.921Z",
+      "updatedAt": "2026-05-18T21:05:18.921Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318931-e42210",
+      "imageFile": "sample-1779138318931-e42210.png",
+      "text": "古10",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 11,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误10",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.933Z",
+      "updatedAt": "2026-05-18T21:05:18.933Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318943-f941ed",
+      "imageFile": "sample-1779138318943-f941ed.png",
+      "text": "古11",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 12,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误11",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.945Z",
+      "updatedAt": "2026-05-18T21:05:18.945Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318955-8838b3",
+      "imageFile": "sample-1779138318955-8838b3.png",
+      "text": "古12",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 13,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误12",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.957Z",
+      "updatedAt": "2026-05-18T21:05:18.957Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318966-3e4e7f",
+      "imageFile": "sample-1779138318966-3e4e7f.png",
+      "text": "古13",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 14,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误13",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.968Z",
+      "updatedAt": "2026-05-18T21:05:18.968Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318978-a45e5e",
+      "imageFile": "sample-1779138318978-a45e5e.png",
+      "text": "古14",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 15,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误14",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.980Z",
+      "updatedAt": "2026-05-18T21:05:18.980Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138318990-2d8cfa",
+      "imageFile": "sample-1779138318990-2d8cfa.png",
+      "text": "古15",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 16,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误15",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:18.992Z",
+      "updatedAt": "2026-05-18T21:05:18.992Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138319001-1ac390",
+      "imageFile": "sample-1779138319001-1ac390.png",
+      "text": "古16",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 17,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误16",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:19.003Z",
+      "updatedAt": "2026-05-18T21:05:19.003Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138319012-bc1b01",
+      "imageFile": "sample-1779138319012-bc1b01.png",
+      "text": "古17",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 18,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误17",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:19.014Z",
+      "updatedAt": "2026-05-18T21:05:19.014Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138319023-2d9fa2",
+      "imageFile": "sample-1779138319023-2d9fa2.png",
+      "text": "古18",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 19,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误18",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:19.025Z",
+      "updatedAt": "2026-05-18T21:05:19.025Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    },
+    {
+      "id": "sample-1779138319034-b94e67",
+      "imageFile": "sample-1779138319034-b94e67.png",
+      "text": "古19",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 20,
+        "zoom": 1,
+        "rect": {
+          "x": 0.12,
+          "y": 0.18,
+          "width": 0.28,
+          "height": 0.07
+        }
+      },
+      "layoutHint": "single-line",
+      "direction": "horizontal-ltr-ttb",
+      "originalOcrText": "误19",
+      "useForTraining": true,
+      "createdAt": "2026-05-18T21:05:19.036Z",
+      "updatedAt": "2026-05-18T21:05:19.036Z",
+      "trainedTaskIds": [
+        "train-1779138319046-f94c63",
+        "train-1779138319569-6b1a9c",
+        "train-1779138320096-47d9d2",
+        "train-1779138320641-f547ec",
+        "train-1779138321184-062d31",
+        "train-1779138322103-d715b2"
+      ]
+    }
+  ]
+}

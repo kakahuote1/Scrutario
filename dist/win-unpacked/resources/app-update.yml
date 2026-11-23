@@ -1,0 +1,4 @@
+owner: kakahuote1
+repo: Scrutario
+provider: github
+updaterCacheDirName: scrutario-updater

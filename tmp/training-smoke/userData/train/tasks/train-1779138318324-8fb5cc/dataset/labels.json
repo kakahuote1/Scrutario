@@ -1,0 +1,90 @@
+{
+  "datasetId": "dataset-1779138318266-4066e7",
+  "datasetName": "烟测训练集",
+  "exportedAt": "2026-05-18T21:05:18.337Z",
+  "sampleCount": 3,
+  "validationCount": 0,
+  "samples": [
+    {
+      "id": "sample-1779138318281-2458d8",
+      "image": "images\\sample-1779138318281-2458d8.png",
+      "text": "古0",
+      "originalOcrText": "误0",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 1,
+        "zoom": 1.2,
+        "rect": {
+          "x": 0.1,
+          "y": 0.2,
+          "width": 0.3,
+          "height": 0.08
+        },
+        "pixelRect": {
+          "x": 10,
+          "y": 20,
+          "width": 300,
+          "height": 80,
+          "source": "test"
+        }
+      },
+      "direction": "horizontal-ltr-ttb",
+      "layoutHint": "single-line",
+      "role": "train"
+    },
+    {
+      "id": "sample-1779138318293-efd5f4",
+      "image": "images\\sample-1779138318293-efd5f4.png",
+      "text": "古1",
+      "originalOcrText": "误1",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 2,
+        "zoom": 1.2,
+        "rect": {
+          "x": 0.1,
+          "y": 0.2,
+          "width": 0.3,
+          "height": 0.08
+        },
+        "pixelRect": {
+          "x": 10,
+          "y": 20,
+          "width": 300,
+          "height": 80,
+          "source": "test"
+        }
+      },
+      "direction": "horizontal-ltr-ttb",
+      "layoutHint": "single-line",
+      "role": "train"
+    },
+    {
+      "id": "sample-1779138318303-0b6c3a",
+      "image": "images\\sample-1779138318303-0b6c3a.png",
+      "text": "古2",
+      "originalOcrText": "误2",
+      "source": {
+        "title": "烟测",
+        "pageNumber": 3,
+        "zoom": 1.2,
+        "rect": {
+          "x": 0.1,
+          "y": 0.2,
+          "width": 0.3,
+          "height": 0.08
+        },
+        "pixelRect": {
+          "x": 10,
+          "y": 20,
+          "width": 300,
+          "height": 80,
+          "source": "test"
+        }
+      },
+      "direction": "horizontal-ltr-ttb",
+      "layoutHint": "single-line",
+      "role": "train"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+[Global]
+configs_advanced=false
+shortcut.desktop=false
+shortcut.startMenu=false
+shortcut.startup=false
+ui.theme=Default Light
+ui.fontFamily=Microsoft YaHei
+ui.dataFontFamily=Microsoft YaHei
+ui.scale=1
+ui.disableEffect=false
+ui.imgShowOverlay=true
+window.startupInvisible=false
+window.isMainWindowTop=false
+window.barIsLock=false
+window.closeWin2Hide=true
+window.hideTrayIcon=false
+window.simpleNotificationType=inside
+window.geometry="240,150,800,500"
+window.messageMemory=@Variant(\0\0\0\x7f\0\0\0\tQJSValue\0\0\0\0\0\0\0\0\t\0\0\0\0)
+window.doubleLayout=@Variant(\0\0\0\x7f\0\0\0\tQJSValue\0\0\0\0\0\0\0\0\b\0\0\0\0)
+screenshot.hideWindow=true
+screenshot.hideWindowTime=0.2
+server.enable=true
+server.host=127.0.0.1
+server.port=1224
+logs.saveLogLevel=ERROR
+ocr.api=win7_x64_RapidOCR-json
+ocr.win7_x64_RapidOCR-json.numThread=8
+
+[TabPageManager]
+openPageList=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x32\0N\0\x61\0v\0i\0g\0\x61\0t\0i\0o\0n\0/\0N\0\x61\0v\0i\0g\0\x61\0t\0i\0o\0n\0.\0q\0m\0l)
+refresh=false
+showPageIndex=0

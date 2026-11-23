@@ -51,12 +51,16 @@ function normalizePageInput(page) {
     const blocks = Array.isArray(page.blocks) ? page.blocks : [];
     return {
       text: String(page.text || page.ocr_text || ''),
-      blocks
+      blocks,
+      status: String(page.status || page.ocr_status || ''),
+      error: String(page.error || page.ocr_error || '')
     };
   }
   return {
     text: String(page || ''),
-    blocks: []
+    blocks: [],
+    status: '',
+    error: ''
   };
 }
 
@@ -1065,28 +1069,58 @@ class LibraryDatabase {
   upsertPageSync(documentId, pageNumber, ocrText, correctedText = '', updateDocument = true, ocrBlocks = [], metadata: LooseObject = {}) {
     const cleanOcrText = cleanDisplayText(ocrText || '');
     const cleanCorrectedText = cleanDisplayText(correctedText || '');
+    const compactBlocks = compactOcrBlocks(ocrBlocks);
+    const hasIncomingText = Boolean((cleanCorrectedText || cleanOcrText).trim()) || compactBlocks.length > 0;
+    if (!hasIncomingText && metadata.preserveExistingOnEmpty) {
+      const existing = this.get(`
+        SELECT id, ocr_text, corrected_text, ocr_blocks_json
+        FROM pages
+        WHERE document_id = ? AND page_number = ?
+        LIMIT 1;
+      `, [documentId, pageNumber]);
+      const existingText = cleanDisplayText(existing?.corrected_text || existing?.ocr_text || '');
+      const existingBlocks = parseOcrBlocks(existing?.ocr_blocks_json);
+      if (existing && (existingText.trim() || existingBlocks.length)) {
+        const durationMs = Math.max(0, Number(metadata.durationMs || 0));
+        this.run(`
+          UPDATE pages
+          SET ocr_error = '',
+              ocr_duration_ms = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?;
+        `, [durationMs, existing.id]);
+        if (updateDocument) {
+          this.run(`
+            UPDATE documents
+            SET updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?;
+          `, [documentId]);
+        }
+        return;
+      }
+    }
     const searchableText = cleanCorrectedText || cleanOcrText || '';
     const normalized = normalizeText(searchableText);
-    const compactBlocks = compactOcrBlocks(ocrBlocks);
     const blocksJson = JSON.stringify(compactBlocks);
     const confidence = this.averageBlockConfidence(compactBlocks);
     const ocrStatus = String(metadata.status || (cleanOcrText ? 'done' : 'empty'));
+    const ocrError = String(metadata.error || '');
     const durationMs = Math.max(0, Number(metadata.durationMs || 0));
 
     this.run(`
       INSERT INTO pages (document_id, page_number, ocr_text, corrected_text, ocr_blocks_json, normalized_text, ocr_status, ocr_error, ocr_duration_ms, ocr_confidence)
-      VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(document_id, page_number) DO UPDATE SET
         ocr_text = excluded.ocr_text,
         corrected_text = excluded.corrected_text,
         ocr_blocks_json = excluded.ocr_blocks_json,
         normalized_text = excluded.normalized_text,
         ocr_status = excluded.ocr_status,
-        ocr_error = '',
+        ocr_error = excluded.ocr_error,
         ocr_duration_ms = excluded.ocr_duration_ms,
         ocr_confidence = excluded.ocr_confidence,
         updated_at = CURRENT_TIMESTAMP;
-    `, [documentId, pageNumber, cleanOcrText, cleanCorrectedText, blocksJson, normalized, ocrStatus, durationMs, confidence]);
+    `, [documentId, pageNumber, cleanOcrText, cleanCorrectedText, blocksJson, normalized, ocrStatus, ocrError, durationMs, confidence]);
 
     const page = this.get(`
       SELECT id FROM pages
@@ -1121,7 +1155,10 @@ class LibraryDatabase {
           const page = normalizePageInput(pages[offset]);
           this.upsertPageSync(documentId, startPage + offset, page.text, correctedText, false, page.blocks, {
             durationMs: perPageDuration,
-            termInsertStatement: termInsert
+            termInsertStatement: termInsert,
+            preserveExistingOnEmpty: metadata.preserveExistingOnEmpty,
+            status: page.status || metadata.status,
+            error: page.error || metadata.error
           });
         }
       } finally {
@@ -1149,7 +1186,10 @@ class LibraryDatabase {
           const page = normalizePageInput(pages[pageNumber - 1]);
           this.upsertPageSync(documentId, pageNumber, page.text, '', false, page.blocks, {
             durationMs: perPageDuration,
-            termInsertStatement: termInsert
+            termInsertStatement: termInsert,
+            preserveExistingOnEmpty: metadata.preserveExistingOnEmpty,
+            status: page.status || metadata.status,
+            error: page.error || metadata.error
           });
         }
       } finally {
@@ -1177,7 +1217,10 @@ class LibraryDatabase {
           const page = normalizePageInput(pages[index]);
           this.upsertPageSync(documentId, selectedPages[index], page.text, correctedText, false, page.blocks, {
             durationMs: perPageDuration,
-            termInsertStatement: termInsert
+            termInsertStatement: termInsert,
+            preserveExistingOnEmpty: metadata.preserveExistingOnEmpty,
+            status: page.status || metadata.status,
+            error: page.error || metadata.error
           });
         }
       } finally {
@@ -1258,12 +1301,13 @@ class LibraryDatabase {
       }
       const hasText = String(row.corrected_text || row.ocr_text || '').trim().length > 0;
       const isFailed = row.ocr_status === 'failed';
+      const isLowQualityStatus = row.ocr_status === 'low_quality';
       const isEmpty = row.ocr_status === 'empty' && !hasText;
       const isLowConfidence = row.ocr_confidence !== null && row.ocr_confidence > 0 && row.ocr_confidence < threshold;
-      if (isFailed || isEmpty || isLowConfidence) {
+      if (isFailed || isLowQualityStatus || isEmpty || isLowConfidence) {
         issues.push({
           page_number: row.page_number,
-          ocr_status: isLowConfidence && !isFailed && !isEmpty ? 'low_confidence' : row.ocr_status,
+          ocr_status: isLowConfidence && !isFailed && !isEmpty && !isLowQualityStatus ? 'low_confidence' : row.ocr_status,
           ocr_error: row.ocr_error,
           ocr_duration_ms: row.ocr_duration_ms,
           ocr_confidence: row.ocr_confidence,

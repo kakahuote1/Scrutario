@@ -7,3 +7,16 @@
 *.sconv binary
 *.strain binary
 *.pdf binary
+
+# Preserve large local assets in the full workspace backup.
+"test/万页_竖排.pdf" filter=lfs diff=lfs merge=lfs -text
+"test/千页_竖排_不清晰_带图.pdf" filter=lfs diff=lfs merge=lfs -text
+"node_modules/electron/dist/electron.exe" filter=lfs diff=lfs merge=lfs -text
+"dist/Scrutario_Setup.exe" filter=lfs diff=lfs merge=lfs -text
+"dist/win-unpacked/Scrutario.exe" filter=lfs diff=lfs merge=lfs -text
+"dist/win-unpacked/resources/app.asar" filter=lfs diff=lfs merge=lfs -text
+"dist/packages/cnocr_doc.socr" filter=lfs diff=lfs merge=lfs -text
+"dist/packages/doc_converter.sconv" filter=lfs diff=lfs merge=lfs -text
+"dist/packages/kraken_htr.socr" filter=lfs diff=lfs merge=lfs -text
+"dist/packages/paddle_ppocrv5.socr" filter=lfs diff=lfs merge=lfs -text
+"dist/packages/tesseract5.socr" filter=lfs diff=lfs merge=lfs -text

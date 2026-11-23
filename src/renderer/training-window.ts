@@ -93,6 +93,35 @@ function showError(error, fallback) {
   showToast(friendlyError(error, fallback));
 }
 
+async function showAppDialog(options: LooseObject = {}) {
+  if (!window.scrutario?.dialogs?.show) return { id: options.defaultId || 'ok' };
+  try {
+    return await window.scrutario.dialogs.show(options);
+  } catch (error) {
+    showError(error, '弹窗打开失败');
+    return { id: options.cancelId || 'cancel' };
+  }
+}
+
+async function confirmAppDialog(message, options: LooseObject = {}) {
+  const smokeAutoResolveId = (window as LooseObject).__scrutarioSmokeDialogResult || 'ok';
+  const result = await showAppDialog({
+    title: options.title || '请确认',
+    message,
+    detail: options.detail || '',
+    width: options.width || 520,
+    height: options.height || 280,
+    cancelId: 'cancel',
+    defaultId: 'ok',
+    smokeAutoResolveId,
+    buttons: [
+      { id: 'cancel', label: options.cancelLabel || '取消', role: 'secondary' },
+      { id: 'ok', label: options.okLabel || '确定', role: options.danger ? 'danger' : 'primary' }
+    ]
+  });
+  return result?.id === 'ok';
+}
+
 function progressPercent(payload: LooseObject = {}) {
   const explicit = Number(payload.percent);
   if (Number.isFinite(explicit)) return Math.max(0, Math.min(100, Math.round(explicit)));
@@ -516,7 +545,7 @@ async function saveAllDatasetDrafts() {
 }
 
 async function deleteSample(sampleId) {
-  if (!window.confirm('确定删除这条训练样本吗？')) return;
+  if (!await confirmAppDialog('确定删除这条训练样本吗？')) return;
   state.dataset = await window.scrutario.training.samples.delete({ datasetId: selectedDatasetId(), sampleId });
   state.sampleDrafts.delete(sampleId);
   if (state.selectedSampleId === sampleId) state.selectedSampleId = state.dataset.samples?.[0]?.id || null;
@@ -577,7 +606,7 @@ async function pasteImageToSample(sampleId = state.selectedSampleId, explicitIma
   }
   const targetId = sampleId || await addSample();
   const sample = (state.dataset?.samples || []).find((item) => item.id === targetId);
-  if ((sample?.imageUrl || sample?.imageFile) && !window.confirm('这个条目已有截图，是否覆盖？')) return;
+  if ((sample?.imageUrl || sample?.imageFile) && !await confirmAppDialog('这个条目已有截图，是否覆盖？')) return;
   state.sampleDrafts.set(targetId, {
     ...(state.sampleDrafts.get(targetId) || {}),
     imageDataUrl,
@@ -647,7 +676,7 @@ async function saveDatasetMeta() {
 }
 
 async function selectDataset(datasetId) {
-  if (state.dirty && !window.confirm('当前训练集有未保存修改，切换会放弃这些修改?是否继续？')) return;
+  if (state.dirty && !await confirmAppDialog('当前训练集有未保存修改，切换会放弃这些修改?是否继续？')) return;
   state.sampleDrafts.clear();
   state.dirty = false;
   state.dataset = await window.scrutario.training.datasets.get(datasetId);
@@ -719,7 +748,7 @@ async function submitTraining() {
     showToast('模型微调至少需要 4 条单行或单列样本');
     return;
   }
-  if (trainingKind === 'correction-layer' && samples.length < 20 && !window.confirm('当前样本较少，适合验证流程但不一定改善效果?是否继续？')) return;
+  if (trainingKind === 'correction-layer' && samples.length < 20 && !await confirmAppDialog('当前样本较少，适合验证流程但不一定改善效果?是否继续？')) return;
   const task = await window.scrutario.training.tasks.start({
     datasetId: selectedDatasetId(),
     modelName: els.modelName.value || `${state.dataset?.name || '训练'}识别模型`,
@@ -809,7 +838,7 @@ async function importModel() {
 }
 
 async function removeModel(modelId) {
-  if (!window.confirm('确定删除这个训练模型吗？')) return;
+  if (!await confirmAppDialog('确定删除这个训练模型吗？')) return;
   state.models = await window.scrutario.training.models.remove(modelId);
   state.baseModels = await window.scrutario.ocr.packages.list();
   renderModels();
@@ -817,7 +846,7 @@ async function removeModel(modelId) {
 }
 
 async function restoreBackup(backupId) {
-  if (!window.confirm('确定恢复这个模型备份吗？')) return;
+  if (!await confirmAppDialog('确定恢复这个模型备份吗？')) return;
   await window.scrutario.training.backups.restore(backupId);
   state.backups = await window.scrutario.training.backups.list();
   state.models = await window.scrutario.training.models.list();
@@ -909,7 +938,7 @@ window.addEventListener('beforeunload', (event) => {
   event.preventDefault();
   event.returnValue = '';
   setTimeout(async () => {
-    const saveFirst = window.confirm('训练集有未保存修改，是否保存后关闭？\n\n确定：保存并关闭\n取消：继续选择是否直接关闭');
+    const saveFirst = await confirmAppDialog('训练集有未保存修改，是否保存后关闭？\n\n确定：保存并关闭\n取消：继续选择是否直接关闭');
     if (saveFirst) {
       try {
         await saveAllDatasetDrafts();
@@ -921,7 +950,7 @@ window.addEventListener('beforeunload', (event) => {
       window.close();
       return;
     }
-    if (window.confirm('不保存并关闭训练集窗口？')) {
+    if (await confirmAppDialog('不保存并关闭训练集窗口？')) {
       state.allowClose = true;
       window.close();
     }

@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "enginePath": "",
+  "packageId": "kraken-htr",
+  "packageRoot": "D:\\cursor\\workplace\\search\\tmp\\ocr-verify\\userData",
+  "generatedAt": "2026-05-19T19:11:08.221Z",
+  "results": [
+    {
+      "fileName": "万页_竖排.pdf",
+      "pageNumber": 5,
+      "totalPages": 9890,
+      "ok": true,
+      "textOk": true,
+      "qualityIssues": [],
+      "ms": 71221,
+      "chars": 368,
+      "cjk": 350,
+      "cjkRatio": 0.951,
+      "blocks": 31,
+      "confidence": 0.737,
+      "sample": "將相是歷史的主宰只有這些人才能左右歷史的進程始司馬光等人就在當時的都城開封以五年時間編寫了周秦漢魏部分之後叉在洛陽力造世界歷史的動力°日的史論裏反映尤爲集中番功"
+    }
+  ]
+}

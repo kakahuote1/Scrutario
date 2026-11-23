@@ -1,0 +1,650 @@
+[
+  {
+    "id": "paddle-ppocrv5",
+    "name": "PaddleOCR PP-OCRv5",
+    "description": "通用首选，清晰扫描书和普通地方志",
+    "engine": "python",
+    "pythonEngine": "paddleocr",
+    "installMode": "python",
+    "pythonVersion": "3.11",
+    "pythonPackages": [
+      "pymupdf",
+      "pillow",
+      "paddlepaddle==3.2.0",
+      "paddleocr==3.5.0"
+    ],
+    "runtimeLabel": "Python + PaddleOCR PP-OCRv5",
+    "license": "Apache-2.0",
+    "role": "general",
+    "trainable": true,
+    "profiles": [
+      {
+        "id": "ppocrv5-mobile",
+        "mode": "efficiency",
+        "name": "快速批量",
+        "description": "清晰正文优先速度",
+        "recommendedFor": "清晰横排、现代印刷、页数较多的普通扫描书",
+        "qualityLabel": "高",
+        "speedLabel": "快",
+        "runnerMode": "paddleocr",
+        "detModelName": "PP-OCRv5_mobile_det",
+        "recModelName": "PP-OCRv5_mobile_rec",
+        "useTextlineOrientation": true,
+        "dpi": 200,
+        "preprocessMode": "balanced",
+        "preprocessContrastCutoff": 0.3,
+        "preprocessSharpen": true,
+        "retryOnLowQuality": true,
+        "retryMinCjkChars": 4,
+        "retryMinCjkRatio": 0.12,
+        "chunkMaxPages": 12,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 60,
+        "writingDirection": "horizontal-ltr"
+      },
+      {
+        "id": "ppocrv5-server-balanced",
+        "mode": "balanced",
+        "name": "通用主力",
+        "description": "多数扫描资料默认选择",
+        "recommendedFor": "普通古籍影印、地方志、清晰竖排或横排正文",
+        "qualityLabel": "很高",
+        "speedLabel": "中等",
+        "runnerMode": "paddleocr",
+        "detModelName": "PP-OCRv5_server_det",
+        "recModelName": "PP-OCRv5_server_rec",
+        "useTextlineOrientation": true,
+        "dpi": 240,
+        "preprocessMode": "balanced",
+        "preprocessContrastCutoff": 0.5,
+        "preprocessSharpen": true,
+        "retryOnLowQuality": true,
+        "retryMinCjkChars": 6,
+        "retryMinCjkRatio": 0.16,
+        "chunkMaxPages": 8,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 100,
+        "writingDirection": "horizontal-ltr"
+      },
+      {
+        "id": "ppocrv5-server-precision",
+        "mode": "precision",
+        "name": "疑难正文",
+        "description": "低清和噪声页优先准确率",
+        "recommendedFor": "低清扫描、版心漂移、轻度折痕、正文识别比速度更重要的资料",
+        "qualityLabel": "最高",
+        "speedLabel": "较慢",
+        "runnerMode": "paddleocr",
+        "detModelName": "PP-OCRv5_server_det",
+        "recModelName": "PP-OCRv5_server_rec",
+        "useTextlineOrientation": true,
+        "dpi": 280,
+        "preprocessMode": "ancient-degraded",
+        "preprocessContrastCutoff": 1,
+        "preprocessDenoise": true,
+        "preprocessInkBoost": true,
+        "preprocessSharpen": true,
+        "retryOnLowQuality": true,
+        "retryMinCjkChars": 8,
+        "retryMinCjkRatio": 0.2,
+        "chunkMaxPages": 6,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 160,
+        "writingDirection": "horizontal-ltr"
+      }
+    ],
+    "version": "0.1.0"
+  },
+  {
+    "id": "kraken-htr",
+    "name": "Kraken 7 古籍训练",
+    "description": "Kraken 微调基底，适合同一版式训练后使用",
+    "engine": "python",
+    "pythonEngine": "kraken",
+    "installMode": "python",
+    "pythonVersion": "3.11",
+    "pythonPackages": [
+      "pymupdf",
+      "pillow",
+      "kraken==7.0.2"
+    ],
+    "runtimeLabel": "Python + Kraken 7",
+    "license": "Apache-2.0 runtime + CC-BY-SA-4.0 model",
+    "role": "historical-training",
+    "trainable": true,
+    "requiredModelHint": "需要 CATMuS Medieval 或同类 Kraken .mlmodel",
+    "profiles": [
+      {
+        "id": "kraken-vertical-fast",
+        "mode": "efficiency",
+      "name": "基底试扫",
+      "description": "少量页面验证是否匹配",
+      "recommendedFor": "已有 Kraken 模型匹配的版式",
+      "qualityLabel": "需验证",
+        "speedLabel": "中等",
+        "dpi": 220,
+        "preprocessMode": "balanced",
+        "preprocessContrastCutoff": 0.5,
+        "preprocessSharpen": true,
+        "chunkMaxPages": 3,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 120,
+        "writingDirection": "vertical-ttb-rtl",
+        "modelFile": "models/catmus-medieval.mlmodel",
+        "krakenSegmenter": "boxes",
+        "krakenTimeoutSeconds": 25,
+        "disableEmptyRetry": true
+      },
+      {
+        "id": "kraken-historical-balanced",
+        "mode": "balanced",
+      "name": "训练基底",
+      "description": "校对样本积累后的识别",
+      "recommendedFor": "同一刻本持续采样后的模型训练",
+      "qualityLabel": "训练后",
+        "speedLabel": "中等",
+        "dpi": 260,
+        "preprocessMode": "ancient-degraded",
+        "preprocessContrastCutoff": 1,
+        "preprocessDenoise": true,
+        "preprocessInkBoost": true,
+        "preprocessSharpen": true,
+        "chunkMaxPages": 2,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 160,
+        "writingDirection": "vertical-ttb-rtl",
+        "modelFile": "models/catmus-medieval.mlmodel",
+        "krakenSegmenter": "boxes",
+        "krakenTimeoutSeconds": 40,
+        "disableEmptyRetry": true
+      },
+      {
+        "id": "kraken-custom-precision",
+        "mode": "precision",
+        "name": "字形专训",
+      "description": "同一字形模型微调",
+      "recommendedFor": "同一来源、同一字形的专用训练集",
+      "qualityLabel": "专训后",
+        "speedLabel": "较慢",
+        "dpi": 300,
+        "preprocessMode": "ancient-degraded",
+        "preprocessContrastCutoff": 1.5,
+        "preprocessDenoise": true,
+        "preprocessInkBoost": true,
+        "preprocessSharpen": true,
+        "chunkMaxPages": 1,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 200,
+        "writingDirection": "vertical-ttb-rtl",
+        "modelFile": "models/catmus-medieval.mlmodel",
+        "krakenSegmenter": "boxes",
+        "krakenTimeoutSeconds": 60,
+        "disableEmptyRetry": true
+      }
+    ],
+    "version": "0.1.0",
+    "requiredFiles": [
+      "models/catmus-medieval.mlmodel"
+    ],
+    "resources": [
+      {
+        "path": "models/catmus-medieval.mlmodel",
+        "url": "https://huggingface.co/spaces/wjbmattingly/kraken-api/resolve/main/catmus-medieval.mlmodel?download=true",
+        "sha256": "d1c1fd46af4003b8cf9b18c7049f93f48a8df07f2cbdf29c1d407affe9e251bd",
+        "minBytes": 16000000,
+        "name": "CATMuS Medieval Kraken model"
+      }
+    ]
+  },
+  {
+    "id": "cnocr-doc",
+    "name": "CnOCR 文档微调",
+    "description": "小样本中文训练，校对截图和单行单列",
+    "engine": "python",
+    "pythonEngine": "cnocr",
+    "installMode": "python",
+    "pythonVersion": "3.10",
+    "pythonPackages": [
+      "pymupdf",
+      "pillow",
+      "onnxruntime",
+      "cnocr[ort-cpu]==2.3.2"
+    ],
+    "runtimeLabel": "Python + CnOCR/CnSTD",
+    "license": "Apache-2.0",
+    "role": "lightweight-training",
+    "trainable": true,
+    "profiles": [
+      {
+        "id": "cnocr-doc-fast",
+        "mode": "efficiency",
+        "name": "单行快速",
+        "description": "规整行图和截图样本快速识别",
+        "recommendedFor": "单行文字、单列文字、清晰截图、少量校对训练验证",
+        "qualityLabel": "高",
+        "speedLabel": "较快",
+        "recModelName": "doc-densenet_lite_136-gru",
+        "detModelName": "naive_det",
+        "dpi": 200,
+        "preprocessMode": "balanced",
+        "preprocessContrastCutoff": 0.3,
+        "preprocessSharpen": true,
+        "chunkMaxPages": 5,
+        "chunkConcurrency": 2,
+        "chunkDelayMs": 60,
+        "writingDirection": "horizontal-ltr"
+      },
+      {
+        "id": "cnocr-doc-balanced",
+        "mode": "balanced",
+        "name": "中文文档",
+        "description": "轻量中文正文识别和微调",
+        "recommendedFor": "简体中文、英文、数字、规整文档扫描和训练闭环验证",
+        "qualityLabel": "高",
+        "speedLabel": "中等",
+        "recModelName": "doc-densenet_lite_136-gru",
+        "detModelName": "ch_PP-OCRv5_det",
+        "dpi": 230,
+        "preprocessMode": "balanced",
+        "preprocessContrastCutoff": 0.5,
+        "preprocessSharpen": true,
+        "chunkMaxPages": 4,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 90,
+        "writingDirection": "horizontal-ltr"
+      },
+      {
+        "id": "cnocr-doc-precision",
+        "mode": "precision",
+        "name": "小数据微调",
+        "description": "同类样本微调优先",
+        "recommendedFor": "同一字体、同一资料来源、小规模截图训练后的对照识别",
+        "qualityLabel": "可微调",
+        "speedLabel": "中等",
+        "recModelName": "doc-densenet_lite_136-gru",
+        "detModelName": "ch_PP-OCRv5_det",
+        "dpi": 260,
+        "preprocessMode": "ancient-degraded",
+        "preprocessContrastCutoff": 1,
+        "preprocessDenoise": true,
+        "preprocessSharpen": true,
+        "chunkMaxPages": 3,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 120,
+        "writingDirection": "horizontal-ltr"
+      }
+    ],
+    "version": "0.1.0"
+  },
+  {
+    "id": "tesseract5",
+    "name": "Tesseract 5 离线兜底",
+    "description": "离线兜底，低配电脑和规整横排",
+    "engine": "python",
+    "pythonEngine": "tesseract",
+    "installMode": "python",
+    "pythonVersion": "3.11",
+    "pythonPackages": [
+      "pymupdf",
+      "pillow",
+      "pytesseract"
+    ],
+    "runtimeLabel": "Tesseract 5 + tessdata",
+    "license": "Apache-2.0 runtime + Apache-2.0 tessdata",
+    "role": "fallback",
+    "trainable": true,
+    "requiredModelHint": "需要 MSYS2 Tesseract 5 运行包和 tessdata",
+    "profiles": [
+      {
+        "id": "tesseract-fast",
+        "mode": "efficiency",
+        "name": "低配快速",
+        "description": "规整文本低资源识别",
+        "recommendedFor": "低配置电脑、规整横排、简单扫描页和离线兜底",
+        "qualityLabel": "标准",
+        "speedLabel": "较快",
+        "languages": "chi_sim+eng",
+        "psm": 6,
+        "oem": 1,
+        "dpi": 200,
+        "preprocessMode": "binary-lineart",
+        "preprocessContrastCutoff": 0.5,
+        "preprocessThreshold": true,
+        "chunkMaxPages": 8,
+        "chunkConcurrency": 2,
+        "chunkDelayMs": 40,
+        "writingDirection": "horizontal-ltr",
+        "tessdataDir": "mingw64/share/tessdata"
+      },
+      {
+        "id": "tesseract-balanced",
+        "mode": "balanced",
+        "name": "离线稳定",
+        "description": "中英文和简繁混合兜底",
+        "recommendedFor": "网络不可用、模型包不可下载、页面规整但需要完全离线处理的资料",
+        "qualityLabel": "稳定",
+        "speedLabel": "中等",
+        "languages": "chi_sim+chi_tra+eng",
+        "psm": 6,
+        "oem": 1,
+        "dpi": 240,
+        "preprocessMode": "binary-lineart",
+        "preprocessContrastCutoff": 1,
+        "preprocessThreshold": true,
+        "preprocessSharpen": true,
+        "chunkMaxPages": 5,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 80,
+        "writingDirection": "horizontal-ltr",
+        "tessdataDir": "mingw64/share/tessdata"
+      },
+      {
+        "id": "tesseract-precision",
+        "mode": "precision",
+        "name": "传统训练",
+        "description": "配合自训 traineddata 做兜底识别",
+        "recommendedFor": "已准备 Tesseract traineddata、版式规整、需要可解释传统 OCR 的资料",
+        "qualityLabel": "依赖训练",
+        "speedLabel": "较慢",
+        "languages": "chi_sim+chi_tra+eng",
+        "psm": 6,
+        "oem": 1,
+        "dpi": 280,
+        "preprocessMode": "binary-lineart",
+        "preprocessContrastCutoff": 1.5,
+        "preprocessDenoise": true,
+        "preprocessThreshold": true,
+        "preprocessSharpen": true,
+        "chunkMaxPages": 3,
+        "chunkConcurrency": 1,
+        "chunkDelayMs": 120,
+        "writingDirection": "horizontal-ltr",
+        "tessdataDir": "mingw64/share/tessdata"
+      }
+    ],
+    "version": "0.1.0",
+    "msysMirrorBase": "https://mirror.msys2.org/mingw/mingw64/",
+    "msysMirrorBases": [
+      "https://mirror.msys2.org/mingw/mingw64/",
+      "https://repo.msys2.org/mingw/mingw64/",
+      "https://mirrors.tuna.tsinghua.edu.cn/msys2/mingw/mingw64/",
+      "https://mirrors.ustc.edu.cn/msys2/mingw/mingw64/"
+    ],
+    "msysPackages": [
+      {
+        "fileName": "mingw-w64-x86_64-libwinpthread-14.0.0.r37.g2bfe61fba-1-any.pkg.tar.zst",
+        "sha256": "18ff4a5d5d51ece609ee29c2fef6e8eaff73b60d12840d93d556ae3f530bd907",
+        "minBytes": 30818
+      },
+      {
+        "fileName": "mingw-w64-x86_64-tzdata-2026b-1-any.pkg.tar.zst",
+        "sha256": "e197c0f945d0461f704b46463ec7f8455d376431e8b9b489233d721275033360",
+        "minBytes": 226223
+      },
+      {
+        "fileName": "mingw-w64-x86_64-gcc-libs-16.1.0-4-any.pkg.tar.zst",
+        "sha256": "6b243d64005cc0fccbda950d8465591c430ab63f63953a46cd34d62b63489416",
+        "minBytes": 1153596
+      },
+      {
+        "fileName": "mingw-w64-x86_64-c-ares-1.34.6-1-any.pkg.tar.zst",
+        "sha256": "2cdb9e4000db7c9a9177158400769fb7c01c2d0d3132821be6edf0d28bb85973",
+        "minBytes": 321687
+      },
+      {
+        "fileName": "mingw-w64-x86_64-brotli-1.2.0-1-any.pkg.tar.zst",
+        "sha256": "f5f2f7e723a08378241d15f0537386950c1a48e2d82bc47bedd632bd61852aba",
+        "minBytes": 455164
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libiconv-1.19-1-any.pkg.tar.zst",
+        "sha256": "21e334d0911f25de75d3e18e0697648bcecfa9658256d600cad0827d719c2f35",
+        "minBytes": 745957
+      },
+      {
+        "fileName": "mingw-w64-x86_64-gettext-runtime-1.0-1-any.pkg.tar.zst",
+        "sha256": "be68d7f260633284b910c588c6d82ee304a81c8817a686d2cd9df83f872c27af",
+        "minBytes": 427276
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libunistring-1.4.2-1-any.pkg.tar.zst",
+        "sha256": "c940cf52fb2b579baa596d3c1d911f7544cbf90f8bd19c260377aa115c65b059",
+        "minBytes": 869794
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libidn2-2.3.8-4-any.pkg.tar.zst",
+        "sha256": "f98a157446f9ac35465022e329cdaf6169b0c9fa19837e9d80aff9d4e5109013",
+        "minBytes": 175756
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libpsl-0.21.5-3-any.pkg.tar.zst",
+        "sha256": "2a86f7ce3cd3fabff7eb8e5c0d3eb1134808881a44c3838e1b518b75cb402e35",
+        "minBytes": 96690
+      },
+      {
+        "fileName": "mingw-w64-x86_64-zlib-1.3.2-2-any.pkg.tar.zst",
+        "sha256": "9e75842a070ba648e986e12424e1c92c9d7d77200e85f6a34eeb600819f2e694",
+        "minBytes": 112476
+      },
+      {
+        "fileName": "mingw-w64-x86_64-zstd-1.5.7-2-any.pkg.tar.zst",
+        "sha256": "1add6705b344664f6aca108c85f79ab5bdd9e1162662bb06a4cf40a34f6e0907",
+        "minBytes": 669879
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libtasn1-4.21.0-1-any.pkg.tar.zst",
+        "sha256": "9f7aa213d14135e5856cc7a1254d871cbed60dee00b40db87a6ca7a4e733d2b2",
+        "minBytes": 203869
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libffi-3.5.2-1-any.pkg.tar.zst",
+        "sha256": "138e44d2752bc8072070c05f1c1387dc8883a0f7f9e38f0bcb272e16264722c4",
+        "minBytes": 44297
+      },
+      {
+        "fileName": "mingw-w64-x86_64-p11-kit-0.26.2-1-any.pkg.tar.zst",
+        "sha256": "881208805528af30042467351df24c6c73e87afcd1ab960aa5b662a73add74cc",
+        "minBytes": 477593
+      },
+      {
+        "fileName": "mingw-w64-x86_64-ca-certificates-20250419-1-any.pkg.tar.zst",
+        "sha256": "200fc95e2b2a1c779d7721ab7b6a1c77fb4524bd5a25a4130d08e4be618617c6",
+        "minBytes": 404488
+      },
+      {
+        "fileName": "mingw-w64-x86_64-openssl-3.6.2-2-any.pkg.tar.zst",
+        "sha256": "79c32d7f2dd8aacaaf2a787ca19938f2a16a96340afacd8af86bd976cb66a540",
+        "minBytes": 8229918
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libssh2-1.11.1-2-any.pkg.tar.zst",
+        "sha256": "83d0b99f79e930b30eb642382662686b696d64ceb927c2606debd79cb6ff670a",
+        "minBytes": 318627
+      },
+      {
+        "fileName": "mingw-w64-x86_64-nghttp2-1.69.0-1-any.pkg.tar.zst",
+        "sha256": "2dbd0ed693918d1c14f97b33ab738fc9385995ddb82bc47ae3e535ce992829df",
+        "minBytes": 204022
+      },
+      {
+        "fileName": "mingw-w64-x86_64-gmp-6.3.0-2-any.pkg.tar.zst",
+        "sha256": "8924433974c4add46cb46ea4f6ef283b5c5139d3f552375115b5580f855015cc",
+        "minBytes": 591674
+      },
+      {
+        "fileName": "mingw-w64-x86_64-nettle-3.10.2-1-any.pkg.tar.zst",
+        "sha256": "3e905bb56d9396cee25dea4ce3a8bd71cb631a0509b3379771cacb23ef53f6fc",
+        "minBytes": 577239
+      },
+      {
+        "fileName": "mingw-w64-x86_64-gnutls-3.8.13-2-any.pkg.tar.zst",
+        "sha256": "c7689312ca4eb3276677bca538d1aab43eb0776e05277f98c3b7803597db4791",
+        "minBytes": 2409563
+      },
+      {
+        "fileName": "mingw-w64-x86_64-ngtcp2-1.22.1-1-any.pkg.tar.zst",
+        "sha256": "34a1ba4d116b3ec6017de9333a0244bb810a4b8b7ef52595dbeae687657b4c7a",
+        "minBytes": 289770
+      },
+      {
+        "fileName": "mingw-w64-x86_64-nghttp3-1.15.0-1-any.pkg.tar.zst",
+        "sha256": "fc4cd97728eb66beda500f51d52f502353c50137478c60a05b3f6fef344f18b6",
+        "minBytes": 134269
+      },
+      {
+        "fileName": "mingw-w64-x86_64-curl-8.20.0-1-any.pkg.tar.zst",
+        "sha256": "7a5fc57f4275c5824dfe9704b64032fbd05c09722a003c7be507a56238c01f6f",
+        "minBytes": 1689815
+      },
+      {
+        "fileName": "mingw-w64-x86_64-icu-78.3-2-any.pkg.tar.zst",
+        "sha256": "260868b14094fb5aad77853b98019d70e3d2a5d55c7f3bffeed482f18edec66f",
+        "minBytes": 23990091
+      },
+      {
+        "fileName": "mingw-w64-x86_64-giflib-6.1.3-1-any.pkg.tar.zst",
+        "sha256": "bfa540ab9892bbc5161e3f81fcfb0ca71f44bd2e00478b5df79f899825c523f5",
+        "minBytes": 124021
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libjpeg-turbo-3.1.4.1-3-any.pkg.tar.zst",
+        "sha256": "cc9aa210aa56695cfd64d000cc05d5cd26439327d7ca98f0d8187e12716247a0",
+        "minBytes": 664653
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libpng-1.6.58-1-any.pkg.tar.zst",
+        "sha256": "d8ae6066f99b3a04b83b8013b554a26a205d7e68580b80823c173ed045ba76a5",
+        "minBytes": 409510
+      },
+      {
+        "fileName": "mingw-w64-x86_64-jbigkit-2.1-5-any.pkg.tar.zst",
+        "sha256": "3343b02d3b5e5e44304d68f0122f2de1faba2df6c180b8ddc8ef01f9ad5fe75a",
+        "minBytes": 106206
+      },
+      {
+        "fileName": "mingw-w64-x86_64-lerc-4.1.0-1-any.pkg.tar.zst",
+        "sha256": "cbdb621fdad0ddde4159e29285d5a919a1a2bdaa599447d6b00c2655f44ff196",
+        "minBytes": 304308
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libdeflate-1.25-1-any.pkg.tar.zst",
+        "sha256": "75f921f6db5713c3a5d7d8e058684a9c5d31efe6eda131e0d05f408ed74f7475",
+        "minBytes": 94110
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libwebp-1.6.0-1-any.pkg.tar.zst",
+        "sha256": "360b1690d41eb497dfe50526460a2424600a6a806cbb76c5b0fec9f14623ac59",
+        "minBytes": 627180
+      },
+      {
+        "fileName": "mingw-w64-x86_64-xz-5.8.3-1-any.pkg.tar.zst",
+        "sha256": "075bfaf1c7527f2fdd02ad5b973378e1e8d426ba7b614f122cebd81a8fe5d1c1",
+        "minBytes": 486139
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libtiff-4.7.1-1-any.pkg.tar.zst",
+        "sha256": "9df85de8bf8ab2e2630bf68574aec980e72a7c30c2e6546024e4abfacd9c6d99",
+        "minBytes": 695444
+      },
+      {
+        "fileName": "mingw-w64-x86_64-lcms2-2.19.1-1-any.pkg.tar.zst",
+        "sha256": "f9858d910df27d3762590e5da75e2589f9f0216ebbf1b6d58bdddbab3d4f35ad",
+        "minBytes": 404793
+      },
+      {
+        "fileName": "mingw-w64-x86_64-openjpeg2-2.5.4-2-any.pkg.tar.zst",
+        "sha256": "32f8f5dc7df9f1f2d57157717136fbba431e15bc000420c953c00ffdf76ecde4",
+        "minBytes": 454547
+      },
+      {
+        "fileName": "mingw-w64-x86_64-leptonica-1.87.0-1-any.pkg.tar.zst",
+        "sha256": "702d6ee60255b083aa37a3cbbe1a53ef253d9119204d0478d025efea2d0c91f9",
+        "minBytes": 1332634
+      },
+      {
+        "fileName": "mingw-w64-x86_64-bzip2-1.0.8-3-any.pkg.tar.zst",
+        "sha256": "653ec97c18dc139ca94e2b4b9d161a9b4d9e77ceb18dfb064eb95ef2a71171b6",
+        "minBytes": 93091
+      },
+      {
+        "fileName": "mingw-w64-x86_64-expat-2.8.1-1-any.pkg.tar.zst",
+        "sha256": "11efbb52f47d8f16c403098a643e281035759b4051a43be68ef059700ea81024",
+        "minBytes": 192123
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libb2-0.98.1-3-any.pkg.tar.zst",
+        "sha256": "3c898f08c5f19e25dc6d7e39aa36b6f323141f0e62c5c50f089cd3f89711854c",
+        "minBytes": 24731
+      },
+      {
+        "fileName": "mingw-w64-x86_64-lz4-1.10.0-1-any.pkg.tar.zst",
+        "sha256": "a4c5a3bcd26111554c87591275b8a681bfa4473d1607647e24c22ef6213c055c",
+        "minBytes": 170938
+      },
+      {
+        "fileName": "mingw-w64-x86_64-wineditline-2.208-1-any.pkg.tar.zst",
+        "sha256": "dfe7fab66632eececc73d84053eae2be8dd2146ecefe0fc2133277706084d7ea",
+        "minBytes": 61435
+      },
+      {
+        "fileName": "mingw-w64-x86_64-pcre2-10.47-1-any.pkg.tar.zst",
+        "sha256": "7c9e3cd47af02a096c0c1810d1021f63c5fb1d22dbec91fa019d8b37eda00d98",
+        "minBytes": 1435271
+      },
+      {
+        "fileName": "mingw-w64-x86_64-libarchive-3.8.7-1-any.pkg.tar.zst",
+        "sha256": "39b02be5bc987b3585910df94264a99a9569108f5769cf85c0f29921ee0c7ee2",
+        "minBytes": 2141707
+      },
+      {
+        "fileName": "mingw-w64-x86_64-tesseract-ocr-5.5.2-1-any.pkg.tar.zst",
+        "sha256": "6667be5fcd6a9489d65b84c954daf21b3994155ada92ad703edcec72b374d2ea",
+        "minBytes": 6505738
+      }
+    ],
+    "resources": [
+      {
+        "path": "mingw64/share/tessdata/chi_sim.traineddata",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/chi_sim.traineddata",
+        "minBytes": 2400000,
+        "name": "Tesseract chi_sim tessdata"
+      },
+      {
+        "path": "mingw64/share/tessdata/chi_tra.traineddata",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/chi_tra.traineddata",
+        "minBytes": 2300000,
+        "name": "Tesseract chi_tra tessdata"
+      },
+      {
+        "path": "mingw64/share/tessdata/eng.traineddata",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata",
+        "minBytes": 4000000,
+        "name": "Tesseract eng tessdata"
+      },
+      {
+        "path": "mingw64/share/tessdata_best/chi_sim.traineddata",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/chi_sim.traineddata",
+        "minBytes": 4000000,
+        "name": "Tesseract chi_sim trainable tessdata"
+      },
+      {
+        "path": "mingw64/share/tessdata_best/chi_tra.traineddata",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/chi_tra.traineddata",
+        "minBytes": 4000000,
+        "name": "Tesseract chi_tra trainable tessdata"
+      },
+      {
+        "path": "mingw64/share/tessdata_best/eng.traineddata",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/eng.traineddata",
+        "minBytes": 8000000,
+        "name": "Tesseract eng trainable tessdata"
+      }
+    ],
+    "requiredFiles": [
+      "mingw64/bin/tesseract.exe",
+      "mingw64/share/tessdata/chi_sim.traineddata",
+      "mingw64/share/tessdata/chi_tra.traineddata",
+      "mingw64/share/tessdata/eng.traineddata"
+    ]
+  }
+]

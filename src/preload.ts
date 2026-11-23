@@ -53,7 +53,25 @@ const api = {
     getPaths: invoke('app:getPaths'),
     openPath: invoke('app:openPath'),
     showInFolder: invoke('app:showInFolder'),
-    setTheme: invoke('appearance:setTheme')
+    setTheme: invoke('appearance:setTheme'),
+    windowDrag: {
+      start: (payload = {}) => ipcRenderer.send('windowDrag:start', payload),
+      move: (payload = {}) => ipcRenderer.send('windowDrag:move', payload),
+      end: () => ipcRenderer.send('windowDrag:end')
+    }
+  },
+  dialogs: {
+    show: invoke('appDialog:show'),
+    respond: (payload = {}) => ipcRenderer.send('appDialog:response', payload)
+  },
+  importWizard: {
+    show: invoke('importWizard:show'),
+    respond: (payload = {}) => ipcRenderer.send('importWizard:response', payload)
+  },
+  importFlow: {
+    show: invoke('importFlow:show'),
+    getStartPayload: invoke('importFlow:getStartPayload'),
+    finish: (payload = {}) => ipcRenderer.send('importFlow:finish', payload)
   },
   appUpdates: {
     get: invoke('appUpdates:get'),

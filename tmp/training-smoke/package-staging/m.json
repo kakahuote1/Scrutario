@@ -1,0 +1,7 @@
+{
+  "format": "scrutario.train",
+  "version": 1,
+  "packageId": "scrutario-ocr-training",
+  "packageName": "PaddleOCR 文字识别训练环境测试包",
+  "exportedAt": "2026-05-18T21:05:17.654Z"
+}

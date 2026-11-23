@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -163,6 +164,341 @@ def sorted_blocks(blocks, direction="horizontal-ltr"):
 
 def blocks_to_text(blocks):
     return "\n".join(block["text"] for block in blocks if block.get("text"))
+
+
+def cjk_char_count(text: str) -> int:
+    return sum(1 for char in text if "\u3400" <= char <= "\u9fff" or "\uf900" <= char <= "\ufaff")
+
+
+def average_block_score(blocks):
+    scores = []
+    for block in blocks or []:
+        score = to_float(block.get("score"))
+        if score is not None:
+            scores.append(score)
+    if not scores:
+        return None
+    return sum(scores) / len(scores)
+
+
+def normalized_direction(direction: str) -> str:
+    legacy = {
+        "vertical-rl": "vertical-ttb-rtl",
+        "vertical-rtl": "vertical-ttb-rtl",
+        "vertical-lr": "vertical-ttb-ltr",
+        "vertical-ltr": "vertical-btt-rtl",
+        "horizontal-ltr": "horizontal-ltr-ttb",
+        "horizontal-rtl": "horizontal-rtl-ttb",
+    }
+    return legacy.get(direction, direction or "horizontal-ltr-ttb")
+
+
+def is_vertical_direction(direction: str) -> bool:
+    return normalized_direction(direction).startswith("vertical-")
+
+
+def block_bounds(block):
+    box = block.get("box") if isinstance(block, dict) else None
+    if not box:
+        return None
+    xs = [to_float(point[0]) for point in box if isinstance(point, list) and len(point) >= 2]
+    ys = [to_float(point[1]) for point in box if isinstance(point, list) and len(point) >= 2]
+    xs = [value for value in xs if value is not None]
+    ys = [value for value in ys if value is not None]
+    if not xs or not ys:
+        return None
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def offset_block_box(block, offset_x: int, offset_y: int):
+    item = dict(block)
+    box = item.get("box")
+    if box:
+        item["box"] = [
+            [to_float(point[0], 0) + offset_x, to_float(point[1], 0) + offset_y]
+            for point in box
+            if isinstance(point, list) and len(point) >= 2
+        ]
+    return item
+
+
+def ocr_quality(blocks):
+    text = blocks_to_text(blocks).replace("\n", "").replace(" ", "")
+    score = average_block_score(blocks)
+    cjk_count = cjk_char_count(text)
+    return {
+        "chars": len(text),
+        "cjk": cjk_count,
+        "blocks": len(blocks or []),
+        "score": score,
+        "cjkRatio": cjk_count / max(1, len(text)),
+    }
+
+
+def quality_value(metrics):
+    score = metrics.get("score")
+    score_bonus = (score if score is not None else 0.45) * 18
+    return (
+        metrics.get("cjk", 0) * 2.0
+        + metrics.get("chars", 0) * 0.35
+        + min(40, metrics.get("blocks", 0)) * 1.4
+        + score_bonus
+    )
+
+
+def image_ink_column_spans(image_path: Path, profile: dict):
+    from PIL import Image, ImageOps
+
+    image = Image.open(image_path).convert("L")
+    width, height = image.size
+    if width < 80 or height < 80:
+        return []
+    image = ImageOps.autocontrast(image, cutoff=1)
+    pixels = image.load()
+    threshold = int(max(90, min(215, to_float(profile.get("columnInkThreshold"), None) or otsu_threshold(image.histogram()) + 14)))
+    dark_counts = []
+    for x in range(width):
+        count = 0
+        for y in range(height):
+            if pixels[x, y] < threshold:
+                count += 1
+        dark_counts.append(count)
+
+    radius = max(2, min(18, int(width * (to_float(profile.get("columnSmoothRatio"), 0.004) or 0.004))))
+    smoothed = []
+    running = sum(dark_counts[: radius * 2 + 1])
+    for x in range(width):
+        left = x - radius - 1
+        right = x + radius
+        if x > 0:
+            if left >= 0:
+                running -= dark_counts[left]
+            if right < width:
+                running += dark_counts[right]
+        smoothed.append(running / max(1, min(width, radius * 2 + 1)))
+
+    min_density = max(0.006, min(0.18, to_float(profile.get("columnMinInkDensity"), 0.018) or 0.018))
+    cutoff = max(4.0, height * min_density)
+    spans = []
+    start = None
+    for x, value in enumerate(smoothed):
+        if value >= cutoff:
+            if start is None:
+                start = x
+        elif start is not None:
+            spans.append((start, x - 1))
+            start = None
+    if start is not None:
+        spans.append((start, width - 1))
+
+    min_width = max(4, int(width * (to_float(profile.get("columnMinWidthRatio"), 0.004) or 0.004)))
+    max_width = max(min_width + 1, int(width * (to_float(profile.get("columnMaxWidthRatio"), 0.16) or 0.16)))
+    merge_gap = max(2, int(width * (to_float(profile.get("columnMergeGapRatio"), 0.006) or 0.006)))
+    merged = []
+    for left, right in spans:
+        if right - left + 1 < min_width:
+            continue
+        if merged and left - merged[-1][1] <= merge_gap:
+            merged[-1] = (merged[-1][0], right)
+        else:
+            merged.append((left, right))
+
+    padding = max(2, int(width * (to_float(profile.get("columnPaddingRatio"), 0.006) or 0.006)))
+    filtered = []
+    for left, right in merged:
+        span_width = right - left + 1
+        if span_width < min_width or span_width > max_width:
+            continue
+        # Ignore isolated border rules at the very edge; actual text columns have
+        # neighboring content or are not glued to the page frame.
+        if (left < width * 0.015 or right > width * 0.985) and span_width < min_width * 2:
+            continue
+        filtered.append((max(0, left - padding), min(width - 1, right + padding)))
+
+    max_columns = int(max(2, min(120, to_float(profile.get("columnMaxCount"), 70) or 70)))
+    if len(filtered) > max_columns:
+        return []
+    return filtered
+
+
+def image_ink_row_spans(image_path: Path, profile: dict):
+    from PIL import Image, ImageOps
+
+    image = Image.open(image_path).convert("L")
+    width, height = image.size
+    if width < 80 or height < 120:
+        return []
+    image = ImageOps.autocontrast(image, cutoff=1)
+    pixels = image.load()
+    threshold = int(max(90, min(215, to_float(profile.get("panelInkThreshold"), None) or otsu_threshold(image.histogram()) + 14)))
+    dark_counts = []
+    for y in range(height):
+        count = 0
+        for x in range(width):
+            if pixels[x, y] < threshold:
+                count += 1
+        dark_counts.append(count)
+
+    radius = max(2, min(24, int(height * (to_float(profile.get("panelSmoothRatio"), 0.003) or 0.003))))
+    smoothed = []
+    running = sum(dark_counts[: radius * 2 + 1])
+    for y in range(height):
+        upper = y - radius - 1
+        lower = y + radius
+        if y > 0:
+            if upper >= 0:
+                running -= dark_counts[upper]
+            if lower < height:
+                running += dark_counts[lower]
+        smoothed.append(running / max(1, min(height, radius * 2 + 1)))
+
+    min_density = max(0.004, min(0.12, to_float(profile.get("panelMinInkDensity"), 0.008) or 0.008))
+    cutoff = max(5.0, width * min_density)
+    spans = []
+    start = None
+    for y, value in enumerate(smoothed):
+        if value >= cutoff:
+            if start is None:
+                start = y
+        elif start is not None:
+            spans.append((start, y - 1))
+            start = None
+    if start is not None:
+        spans.append((start, height - 1))
+
+    merge_gap = max(6, int(height * (to_float(profile.get("panelMergeGapRatio"), 0.012) or 0.012)))
+    min_height = max(40, int(height * (to_float(profile.get("panelMinHeightRatio"), 0.16) or 0.16)))
+    padding = max(4, int(height * (to_float(profile.get("panelPaddingRatio"), 0.008) or 0.008)))
+    merged = []
+    for top, bottom in spans:
+        if bottom - top + 1 < min_height:
+            continue
+        if merged and top - merged[-1][1] <= merge_gap:
+            merged[-1] = (merged[-1][0], bottom)
+        else:
+            merged.append((top, bottom))
+    filtered = []
+    for top, bottom in merged:
+        if bottom - top + 1 < min_height:
+            continue
+        filtered.append((max(0, top - padding), min(height - 1, bottom + padding)))
+    if len(filtered) <= 1 or len(filtered) > int(max(2, min(12, to_float(profile.get("panelMaxCount"), 6) or 6))):
+        return []
+    return filtered
+
+
+def horizontal_panel_split_blocks(engine: str, image_path: Path, profile: dict, package_dir: Path, direction: str):
+    if boolean_profile_value(profile, "disablePanelSplit", False):
+        return None
+    if engine in {"kraken", "paddle-structure", "paddle-vl"}:
+        return None
+    spans = image_ink_row_spans(image_path, profile)
+    if not spans:
+        return None
+
+    from PIL import Image
+
+    image = Image.open(image_path).convert("RGB")
+    width, _height = image.size
+    blocks = []
+    for panel_index, (top, bottom) in enumerate(spans):
+        crop_path = image_path.with_name(f"{image_path.stem}-panel-{panel_index:03d}.png")
+        image.crop((0, top, width, bottom + 1)).save(crop_path)
+        crop_blocks = ocr_image(engine, crop_path, profile, package_dir)
+        for block in crop_blocks:
+            item = offset_block_box(block, 0, top)
+            item["layoutStrategy"] = "horizontal-panels"
+            item["panelIndex"] = panel_index
+            item["panelCount"] = len(spans)
+            item["panelBounds"] = [0, top, width, bottom]
+            blocks.append(item)
+    return sorted_blocks(blocks, direction)
+
+
+def vertical_column_split_blocks(engine: str, image_path: Path, profile: dict, package_dir: Path, direction: str):
+    if boolean_profile_value(profile, "disableVerticalColumnSplit", False):
+        return None
+    if engine in {"kraken", "paddle-structure", "paddle-vl"}:
+        return None
+    spans = image_ink_column_spans(image_path, profile)
+    min_columns = int(max(2, to_float(profile.get("columnMinCount"), 3) or 3))
+    if len(spans) < min_columns:
+        return None
+
+    from PIL import Image
+
+    image = Image.open(image_path).convert("RGB")
+    width, height = image.size
+    normalized = normalized_direction(direction)
+    ordered_spans = sorted(spans, key=lambda item: item[0], reverse="rtl" in normalized)
+    blocks = []
+    for column_index, (left, right) in enumerate(ordered_spans):
+        crop_path = image_path.with_name(f"{image_path.stem}-col-{column_index:03d}.png")
+        image.crop((left, 0, right + 1, height)).save(crop_path)
+        crop_blocks = ocr_image(engine, crop_path, profile, package_dir)
+        for block in crop_blocks:
+            item = offset_block_box(block, left, 0)
+            item["layoutStrategy"] = "vertical-columns"
+            item["columnIndex"] = column_index
+            item["columnCount"] = len(ordered_spans)
+            item["columnBounds"] = [left, 0, right, height]
+            blocks.append(item)
+    return sorted_blocks(blocks, direction)
+
+
+def should_try_vertical_columns(blocks, profile: dict, direction: str, image_path: Path) -> bool:
+    if boolean_profile_value(profile, "disableVerticalColumnSplit", False):
+        return False
+    if is_vertical_direction(direction):
+        return True
+    if not boolean_profile_value(profile, "autoDetectVerticalColumns", True):
+        return False
+    # Automatic vertical detection is only used as a rescue path. It prevents a
+    # clear horizontal page from paying the column-split cost while still fixing
+    # low-confidence vertical scans where the user did not configure direction.
+    if not should_retry_low_quality(blocks, profile):
+        return False
+    try:
+        spans = image_ink_column_spans(image_path, profile)
+    except Exception:
+        return False
+    return len(spans) >= int(max(3, to_float(profile.get("autoVerticalMinColumns"), 5) or 5))
+
+
+def choose_layout_blocks(baseline_blocks, candidate_blocks, profile: dict):
+    if not candidate_blocks:
+        return baseline_blocks, False, {"baseline": ocr_quality(baseline_blocks), "candidate": ocr_quality(candidate_blocks)}
+    baseline = ocr_quality(baseline_blocks)
+    candidate = ocr_quality(candidate_blocks)
+    if not baseline_blocks:
+        return candidate_blocks, True, {"baseline": baseline, "candidate": candidate}
+    if should_retry_low_quality(baseline_blocks, profile):
+        if candidate["cjk"] >= baseline["cjk"] + 2 or candidate["chars"] >= baseline["chars"] + 4:
+            return candidate_blocks, True, {"baseline": baseline, "candidate": candidate}
+    baseline_value = quality_value(baseline)
+    candidate_value = quality_value(candidate)
+    if candidate_value >= baseline_value * 1.18 and candidate["chars"] >= max(4, baseline["chars"]):
+        return candidate_blocks, True, {"baseline": baseline, "candidate": candidate}
+    return baseline_blocks, False, {"baseline": baseline, "candidate": candidate}
+
+
+def should_retry_low_quality(blocks, profile: dict) -> bool:
+    if not blocks:
+        return True
+    if not boolean_profile_value(profile, "retryOnLowQuality", False):
+        return False
+    text = blocks_to_text(blocks).replace("\n", "").replace(" ", "")
+    min_cjk = int(max(0, to_float(profile.get("retryMinCjkChars"), 0) or 0))
+    if min_cjk and cjk_char_count(text) < min_cjk:
+        return True
+    min_ratio = to_float(profile.get("retryMinCjkRatio"), None)
+    if min_ratio is not None and text and cjk_char_count(text) / max(1, len(text)) < min_ratio:
+        return True
+    min_score = to_float(profile.get("retryMinScore"), None)
+    score = average_block_score(blocks)
+    if min_score is not None and score is not None and score <= min_score:
+        return True
+    return False
 
 
 def load_trained_corrections(profile: dict):
@@ -495,17 +831,34 @@ def ocr_with_kraken(image_path: Path, profile: dict, package_dir: Path):
     if profile.get("krakenNoSegmentation"):
         args.extend(["ocr", "-s", "--num-line-workers", "0", "-m", str(model_path)])
     else:
-        args.extend(["binarize", "segment", "-bl", "ocr", "--num-line-workers", "0", "-m", str(model_path)])
-    completed = subprocess.run(
-        command + args,
-        cwd=str(package_dir),
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=int(profile.get("krakenTimeoutSeconds") or 1800),
-    )
+        direction = normalized_direction(str(profile.get("writingDirection") or profile.get("direction") or ""))
+        kraken_direction = {
+            "vertical-ttb-rtl": "vertical-rl",
+            "vertical-btt-rtl": "vertical-rl",
+            "vertical-ttb-ltr": "vertical-lr",
+            "vertical-btt-ltr": "vertical-lr",
+            "horizontal-ltr-ttb": "horizontal-lr",
+            "horizontal-ltr-btt": "horizontal-lr",
+            "horizontal-rtl-ttb": "horizontal-rl",
+            "horizontal-rtl-btt": "horizontal-rl",
+        }.get(direction, "horizontal-lr")
+        segmenter = str(profile.get("krakenSegmenter") or "baseline").strip().lower()
+        args.extend(["binarize", "segment"])
+        args.append("-x" if segmenter in {"box", "boxes", "legacy"} else "-bl")
+        args.extend(["-d", kraken_direction, "ocr", "--num-line-workers", "0", "-m", str(model_path)])
+    try:
+        completed = subprocess.run(
+            command + args,
+            cwd=str(package_dir),
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=int(profile.get("krakenTimeoutSeconds") or 1800),
+        )
+    except subprocess.TimeoutExpired:
+        return []
     if completed.returncode != 0:
         raise RuntimeError((completed.stderr or completed.stdout or "Kraken OCR failed").strip())
     text = output_path.read_text("utf8", errors="ignore") if output_path.exists() else ""
@@ -598,6 +951,85 @@ def ocr_image(engine: str, image_path: Path, profile: dict, package_dir: Path):
     raise RuntimeError(f"Unknown OCR engine: {engine}")
 
 
+def empty_retry_profiles(profile: dict):
+    if boolean_profile_value(profile, "disableEmptyRetry", False):
+        return []
+    raw_modes = profile.get("emptyRetryPreprocessModes")
+    if isinstance(raw_modes, str) and raw_modes.strip():
+        modes = [part.strip() for part in raw_modes.split(",") if part.strip()]
+    else:
+        modes = ["ancient-degraded", "binary-lineart", "balanced", "raw"]
+    current_mode = str(profile.get("preprocessMode") or "balanced").strip().lower()
+    variants = []
+    seen = {current_mode}
+    for mode in modes:
+        normalized = str(mode or "").strip().lower()
+        if not normalized or normalized in seen:
+            continue
+        seen.add(normalized)
+        next_profile = dict(profile)
+        next_profile["preprocessMode"] = normalized
+        if normalized == "binary-lineart":
+            next_profile["preprocessThreshold"] = True
+            next_profile.setdefault("preprocessDenoise", True)
+            next_profile.setdefault("preprocessSharpen", True)
+        elif normalized in {"raw", "none", "off"}:
+            next_profile["preprocessMode"] = "raw"
+            next_profile["preprocessThreshold"] = False
+            next_profile["preprocessDenoise"] = False
+            next_profile["preprocessSharpen"] = False
+        variants.append(next_profile)
+    return variants[:3]
+
+
+def recognize_page_with_fallback(engine: str, source_image_path: Path, profile: dict, package_dir: Path, direction: str):
+    attempts = [profile] + empty_retry_profiles(profile)
+    last_blocks = []
+    last_image_path = source_image_path
+    for index, attempt_profile in enumerate(attempts):
+        attempt_profile = dict(attempt_profile)
+        attempt_profile.setdefault("writingDirection", direction)
+        image_path = preprocess_for_ocr(source_image_path, attempt_profile)
+        effective_direction = attempt_profile.get("writingDirection") or direction
+        blocks = ocr_image(engine, image_path, attempt_profile, package_dir)
+        if should_retry_low_quality(blocks, attempt_profile) and (
+            is_vertical_direction(effective_direction) or boolean_profile_value(attempt_profile, "autoPanelSplit", True)
+        ):
+            try:
+                panel_blocks = horizontal_panel_split_blocks(engine, image_path, attempt_profile, package_dir, effective_direction)
+                if panel_blocks:
+                    blocks, used_panels, metrics = choose_layout_blocks(blocks, panel_blocks, attempt_profile)
+                    if used_panels:
+                        for block in blocks:
+                            block["layoutSelected"] = "horizontal-panels"
+                    if blocks:
+                        blocks[0]["layoutMetrics"] = metrics
+            except Exception as error:
+                if blocks:
+                    blocks[0]["layoutWarning"] = str(error)[:220]
+        if should_try_vertical_columns(blocks, attempt_profile, effective_direction, image_path):
+            try:
+                column_direction = effective_direction if is_vertical_direction(effective_direction) else str(attempt_profile.get("autoVerticalDirection") or "vertical-ttb-rtl")
+                column_blocks = vertical_column_split_blocks(engine, image_path, attempt_profile, package_dir, column_direction)
+                blocks, used_columns, metrics = choose_layout_blocks(blocks, column_blocks, attempt_profile)
+                if used_columns:
+                    for block in blocks:
+                        block["layoutSelected"] = "vertical-columns"
+                if blocks:
+                    blocks[0]["layoutMetrics"] = metrics
+            except Exception as error:
+                if blocks:
+                    blocks[0]["layoutWarning"] = str(error)[:220]
+        if (blocks and not should_retry_low_quality(blocks, attempt_profile)) or index == len(attempts) - 1:
+            for block in blocks:
+                if index > 0:
+                    block["retryPreprocessMode"] = attempt_profile.get("preprocessMode")
+            return image_path, blocks
+        last_blocks = blocks
+        last_image_path = image_path
+    return last_image_path, last_blocks
+
+
 def run_pages(args, profile):
     package_dir = Path(args.package_dir).resolve()
     configure_package_environment(package_dir)
@@ -606,12 +1038,12 @@ def run_pages(args, profile):
     with tempfile.TemporaryDirectory(prefix="scrutario-ocr-") as temp:
         temp_dir = Path(temp)
         for page_number in pages:
-            image_path = render_pdf_page(Path(args.pdf), page_number, temp_dir, int(args.dpi))
-            image_path = preprocess_for_ocr(image_path, profile)
+            page_started_at = time.time()
+            source_image_path = render_pdf_page(Path(args.pdf), page_number, temp_dir, int(args.dpi))
+            image_path, blocks = recognize_page_with_fallback(args.engine, source_image_path, profile, package_dir, args.direction)
             from PIL import Image
             with Image.open(image_path) as rendered:
                 page_width, page_height = rendered.size
-            blocks = ocr_image(args.engine, image_path, profile, package_dir)
             blocks = apply_trained_corrections(blocks, profile)
             for block in blocks:
                 block["pageWidth"] = page_width
@@ -622,6 +1054,13 @@ def run_pages(args, profile):
                 "text": blocks_to_text(blocks),
                 "blocks": blocks,
             })
+            print(json.dumps({
+                "event": "page_done",
+                "page": page_number,
+                "durationMs": int((time.time() - page_started_at) * 1000),
+                "text": blocks_to_text(blocks),
+                "blocks": blocks,
+            }, ensure_ascii=False), flush=True)
     print(json.dumps({"ok": True, "pages": results}, ensure_ascii=False))
 
 
@@ -634,6 +1073,34 @@ def run_self_test(args, profile):
             make_test_image(image_path, latin_only=True)
             profile = dict(profile)
             profile["krakenNoSegmentation"] = True
+            image_path = preprocess_for_ocr(image_path, profile)
+            model_path = find_kraken_model(package_dir, profile)
+            output_path = Path(temp) / "self-test-kraken.txt"
+            venv_python = package_dir / ".venv" / "Scripts" / "python.exe"
+            command = [str(venv_python), "-m", "kraken.kraken"] if venv_python.exists() else [shutil.which("kraken") or "kraken"]
+            completed = subprocess.run(
+                command + [
+                    "-i", str(image_path), str(output_path),
+                    "ocr", "-s", "--num-line-workers", "0", "-m", str(model_path),
+                ],
+                cwd=str(package_dir),
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=int(profile.get("krakenSelfTestTimeoutSeconds") or 120),
+            )
+            if completed.returncode != 0:
+                raise RuntimeError((completed.stderr or completed.stdout or "Kraken runtime self-test failed").strip())
+            text = output_path.read_text("utf8", errors="ignore") if output_path.exists() else ""
+            print(json.dumps({
+                "ok": True,
+                "chars": len("".join(text.split())),
+                "blocks": 1 if text.strip() else 0,
+                "sample": (text or "Kraken runtime ready").replace("\n", "")[:80],
+            }, ensure_ascii=False))
+            return
         else:
             make_test_image(image_path)
         image_path = preprocess_for_ocr(image_path, profile)

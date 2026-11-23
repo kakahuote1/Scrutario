@@ -19,7 +19,12 @@ async function exists(filePath) {
 
 function progressCollector(events) {
   return (event = {}) => {
-    if (event.stage) events.push(event.stage);
+    if (event.stage) {
+      events.push(event.stage);
+      const percent = Number.isFinite(Number(event.percent)) ? ` ${Math.round(Number(event.percent))}%` : '';
+      const message = event.message ? ` ${event.message}` : '';
+      console.log(`[${event.stage}]${percent}${message}`);
+    }
   };
 }
 
@@ -45,14 +50,17 @@ async function main() {
   await ocr.init();
   let ocrList = await ocr.list();
   for (const [packageId, packagePath] of ocrPackagePaths) {
+    console.log(`[smoke] importing ${packageId}`);
     ocrList = await ocr.importOfflinePackage(packagePath, progressCollector(ocrEvents));
     assert(ocrList.some((item) => item.id === packageId && item.installed && item.active), `imported ${packageId} package is not installed and active`);
+    console.log(`[smoke] imported ${packageId}`);
   }
   assert(ocrEvents.includes('ocr_package_import') && ocrEvents.includes('ocr_package_verify'), 'OCR package import progress missing');
 
   const converterEvents = [];
   const converter = new DocumentConverterManager(path.join(userDataDir, 'conv'));
   await converter.init();
+  console.log('[smoke] importing document converter');
   const converterList = await converter.importOfflinePackage(converterPackagePath, progressCollector(converterEvents));
   assert(converterList.some((item) => item.installed && !item.builtin && item.exportable), 'imported document converter package is not full managed/exportable');
   assert(converterEvents.includes('converter_import') && converterEvents.includes('converter_import_done'), 'document converter import progress missing');
@@ -72,6 +80,7 @@ async function main() {
   const trainingEvents = [];
   const training = new TrainingManager(path.join(userDataDir, 'train'));
   await training.init();
+  console.log('[smoke] importing training package');
   await training.importTrainingPackage(trainingPackagePath, progressCollector(trainingEvents));
   const trainingList = await training.listTrainingPackages();
   assert(trainingList.some((item) => item.installed && item.supportsTraining), 'imported training package is not usable');

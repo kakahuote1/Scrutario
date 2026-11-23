@@ -6,6 +6,10 @@ const state: any = {
   currentPage: 1,
   currentPageData: null,
   selectedFiles: [],
+  importFlowChild: new URLSearchParams(window.location.search).get('importFlow') === '1',
+  importFlowFinished: false,
+  importMetadata: null,
+  importAutoOcr: true,
   documentImportMode: 'layout-pdf',
   pendingSpecialImportFiles: [],
   documentConverterPackages: [],
@@ -129,6 +133,7 @@ const state: any = {
     drag: null,
     initialized: false
   },
+  nativeWindowDrag: null,
   trainingCapture: null,
   trainingCaptureDrag: null,
   immersive: {
@@ -189,6 +194,7 @@ function fillDirectionSelect(select, value) {
 }
 
 const els: any = {
+  windowDragStrip: document.querySelector('#windowDragStrip'),
   libraryRail: document.querySelector('#libraryRail'),
   libraryCollapseButton: document.querySelector('#libraryCollapseButton'),
   libraryMeta: document.querySelector('#libraryMeta'),
@@ -769,6 +775,18 @@ function scheduleIdleTask(callback, timeout = 1200) {
   setTimeout(callback, 80);
 }
 
+function withUiTimeout(promise, timeoutMs = 8000, fallback = null) {
+  let timer = null;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), timeoutMs);
+    })
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
 function settingsSectionErrorLabel(section) {
   return ({
     ocr: 'OCR 能力加载失败',
@@ -883,6 +901,39 @@ function friendlyError(error, fallback = '操作失败') {
 
 function showError(error, fallback) {
   showToast(friendlyError(error, fallback));
+}
+
+async function showAppDialog(options: LooseObject = {}) {
+  if (!window.scrutario?.dialogs?.show) {
+    return { id: options.defaultId || 'ok' };
+  }
+  try {
+    return await window.scrutario.dialogs.show(options);
+  } catch (error) {
+    showError(error, '弹窗打开失败');
+    return { id: options.cancelId || 'cancel' };
+  }
+}
+
+async function confirmAppDialog(message, options: LooseObject = {}) {
+  const smokeDialogResult = (window as LooseObject).__scrutarioSmokeDialogResult;
+  if (smokeDialogResult) return smokeDialogResult === 'ok';
+  const smokeAutoResolveId = 'ok';
+  const result = await showAppDialog({
+    title: options.title || '请确认',
+    message,
+    detail: options.detail || '',
+    width: options.width || 540,
+    height: options.height || 300,
+    cancelId: 'cancel',
+    defaultId: 'ok',
+    smokeAutoResolveId,
+    buttons: [
+      { id: 'cancel', label: options.cancelLabel || '取消', role: 'secondary' },
+      { id: 'ok', label: options.okLabel || '确定', role: options.danger ? 'danger' : 'primary' }
+    ]
+  });
+  return result?.id === 'ok';
 }
 
 function isUpdateCancelledError(error) {
@@ -1046,9 +1097,32 @@ function showUpdatePrompt(updates = state.availableUpdates) {
   state.availableUpdates = Array.isArray(updates) ? updates : [];
   renderUpdatePromptList();
   if (!state.availableUpdates.length) return false;
-  if (els.updatePromptDialog?.showModal && !els.updatePromptDialog.open) {
-    els.updatePromptDialog.showModal();
-  }
+  const names = state.availableUpdates
+    .slice(0, 4)
+    .map((item) => `${item.name || item.id || 'update'} ${item.version || ''}`.trim())
+    .join('\n');
+  const suffix = state.availableUpdates.length > 4 ? `\n+ ${state.availableUpdates.length - 4} more` : '';
+  showAppDialog({
+    title: '发现可用更新',
+    message: `${state.availableUpdates.length} 项内容可以更新`,
+    detail: `${names}${suffix}`,
+    width: 560,
+    height: 340,
+    cancelId: 'later',
+    defaultId: 'download',
+    smokeAutoResolveId: 'later',
+    buttons: [
+      { id: 'later', label: '取消', role: 'secondary' },
+      { id: 'skip', label: '跳过该版本', role: 'danger' },
+      { id: 'download', label: '确认下载', role: 'primary' }
+    ]
+  }).then((result) => {
+    if (result?.id === 'download') {
+      installAllAvailableUpdates().catch((error) => showError(error, '更新失败'));
+    } else if (result?.id === 'skip') {
+      skipAllAvailableUpdates().catch((error) => showError(error, '跳过更新失败'));
+    }
+  });
   return true;
 }
 
@@ -1405,6 +1479,7 @@ function settingsDirtyLabel(section) {
 }
 
 function openSettingsLeaveDialog(targetPage = 'reader') {
+  return promptSettingsLeave(targetPage);
   state.pendingSettingsLeaveTarget = targetPage;
   clearPendingKeyCapture();
   if (els.settingsLeaveSummary) {
@@ -1433,14 +1508,37 @@ function finishSettingsLeave({ save = false, discard = false }: LooseObject = {}
   return true;
 }
 
+async function promptSettingsLeave(targetPage = 'reader') {
+  state.pendingSettingsLeaveTarget = targetPage;
+  clearPendingKeyCapture();
+  const labels = [...state.settingsDirtyKeys].map(settingsDirtyLabel);
+  const result = await showAppDialog({
+    title: '设置尚未保存',
+    message: labels.length ? `未保存内容：${labels.join('、')}` : '当前有未保存设置',
+    detail: '请选择保存、放弃或继续留在设置页',
+    width: 520,
+    height: 280,
+    cancelId: 'stay',
+    defaultId: 'save',
+    smokeAutoResolveId: 'save',
+    buttons: [
+      { id: 'stay', label: '留在设置', role: 'secondary' },
+      { id: 'discard', label: '放弃修改', role: 'danger' },
+      { id: 'save', label: '保存设置', role: 'primary' }
+    ]
+  });
+  if (result?.id === 'save') return finishSettingsLeave({ save: true });
+  if (result?.id === 'discard') return finishSettingsLeave({ discard: true });
+  return false;
+}
+
 function leaveSettingsWithPrompt(targetPage = 'reader') {
   if (state.activePage !== 'settings' || state.settingsDirtyKeys.size === 0) {
     clearPendingKeyCapture();
     setActivePage(targetPage);
-    return true;
+    return Promise.resolve(true);
   }
-  openSettingsLeaveDialog(targetPage);
-  return false;
+  return promptSettingsLeave(targetPage);
 }
 
 function exitSettingsPage() {
@@ -2166,6 +2264,26 @@ function renderOcrTaskPanel() {
     : statusLabel(status));
   els.ocrIssuesButton.disabled = !hasDocument;
   els.retryIssuesButton.disabled = !hasDocument || isRunning || !state.ocrIssues.length;
+}
+
+function mergeOcrProgress(previous: LooseObject = {}, incoming: LooseObject = {}) {
+  const merged = { ...incoming };
+  const stage = String(incoming?.stage || '');
+  const previousProcessed = Number(previous?.processed || 0);
+  const incomingProcessed = Number(incoming?.processed || 0);
+  const canRestart = stage === 'ocr_start' || stage === 'ocr_queued';
+  const terminalStages = new Set(['ocr_done', 'ocr_partial', 'ocr_failed', 'ocr_cancelled']);
+  if (!canRestart && !terminalStages.has(stage) && previousProcessed > incomingProcessed) {
+    return {
+      ...previous,
+      total: Number(incoming?.total || 0) || Number(previous?.total || 0),
+      originalTotal: Number(incoming?.originalTotal || 0) || Number(previous?.originalTotal || 0)
+    };
+  }
+  if (!Number(merged.total || 0) && Number(previous?.total || 0)) {
+    merged.total = Number(previous.total || 0);
+  }
+  return merged;
 }
 
 function setActivePage(page) {
@@ -3023,13 +3141,8 @@ function syncReaderFullscreenState(active = state.readerFullscreen) {
 async function enterReaderFullscreen() {
   if (!state.currentDocument && !state.immersive.active) return;
   syncReaderFullscreenState(true);
-  try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      await document.documentElement.requestFullscreen();
-    }
-  } catch (_error) {
-    // CSS fullscreen still provides the reading workspace if the platform blocks native fullscreen.
-  }
+  // Use app-level fullscreen styling instead of native fullscreen so the window
+  // remains movable and recoverable when the user drags it across monitors.
 }
 
 async function exitReaderFullscreen() {
@@ -5121,7 +5234,7 @@ function activeRuleConflictPages(profile, activeIndex) {
   return conflict;
 }
 
-function applyActiveRuleProfile() {
+async function applyActiveRuleProfile() {
   if (!state.scanRulesEditing || state.scanProfileIndex < 0) {
     showToast('系统默认规则无需应用');
     return;
@@ -5133,7 +5246,7 @@ function applyActiveRuleProfile() {
   if (conflicts.length) {
     const sample = conflicts.slice(0, 20).join('、');
     const suffix = conflicts.length > 20 ? ` 等 ${conflicts.length} 页` : '';
-    const ok = window.confirm(`这些页面已经有其他规则生效：${sample}${suffix}\n\n选择“确定”会让当前规则覆盖这些页面；选择“取消”则不应用当前规则`);
+    const ok = await confirmAppDialog(`这些页面已经有其他规则生效：${sample}${suffix}\n\n选择“确定”会让当前规则覆盖这些页面；选择“取消”则不应用当前规则`);
     if (!ok) return;
   }
   rememberScanRuleState();
@@ -5168,8 +5281,8 @@ async function openOcrProfileDialog(context: LooseObject = {}) {
     extraOptions: context.extraOptions || {}
   };
   const [packages, models] = await Promise.all([
-    window.scrutario.ocr.packages.list(),
-    window.scrutario.training.models.list().catch(() => state.training.models || [])
+    withUiTimeout(window.scrutario.ocr.packages.list(), 8000, state.ocrProfilePackages || []),
+    withUiTimeout(window.scrutario.training.models.list().catch(() => state.training.models || []), 8000, state.training.models || [])
   ]);
   state.ocrProfilePackages = packages || [];
   state.training.models = models || [];
@@ -5228,6 +5341,11 @@ async function startSelectedOcrProfile(event) {
       showToast(`已加入 ${context.documentIds.length} 个后台 OCR 任务`);
     }
     state.pendingImportDocumentIds = [];
+    finishImportFlow({
+      id: 'started',
+      documentIds: context.documentIds,
+      selectedDocumentId: context.documentIds[0] || 0
+    });
   } catch (error) {
     showError(error, 'OCR 启动失败');
   } finally {
@@ -5599,7 +5717,7 @@ async function exportOfflineOcrPackage(packageId) {
 }
 
 async function removeOcrPackage(packageId) {
-  const confirmed = window.confirm('确定删除这个识别能力吗？\n\n只会删除本软件能力包目录中的文件，不会删除资料库');
+  const confirmed = await confirmAppDialog('确定删除这个识别能力吗？\n\n只会删除本软件能力包目录中的文件，不会删除资料库');
   if (!confirmed) return;
   try {
     await window.scrutario.ocr.packages.remove(packageId);
@@ -5942,7 +6060,7 @@ async function selfTestTrainingPackage() {
 }
 
 async function removeTrainingPackage() {
-  const confirmed = window.confirm('确定删除训练能力包吗？\n\n只会删除本软件训练环境目录，不会删除资料库、训练集或训练模型');
+  const confirmed = await confirmAppDialog('确定删除训练能力包吗？\n\n只会删除本软件训练环境目录，不会删除资料库、训练集或训练模型');
   if (!confirmed) return;
   try {
     state.training.packages = await window.scrutario.training.packages.remove();
@@ -6014,7 +6132,7 @@ async function exportOfflineDocumentConverter() {
 }
 
 async function removeDocumentConverter() {
-  const confirmed = window.confirm('确定删除文档转换能力吗？\n\n只会删除本软件能力包目录中的转换器文件，不会删除资料库');
+  const confirmed = await confirmAppDialog('确定删除文档转换能力吗？\n\n只会删除本软件能力包目录中的转换器文件，不会删除资料库');
   if (!confirmed) return;
   try {
     state.documentConverterPackages = await window.scrutario.documentConverters.remove();
@@ -6038,7 +6156,7 @@ async function openDocumentConverterDialog(importFiles = []) {
   els.documentConverterDialog?.showModal();
 }
 
-function continueDocumentConverterImport() {
+async function continueDocumentConverterImport() {
   if (!converterReady()) {
     showToast('请先下载或导入文档转换能力包');
     return;
@@ -6046,7 +6164,7 @@ function continueDocumentConverterImport() {
   const files = state.pendingSpecialImportFiles.slice();
   state.pendingSpecialImportFiles = [];
   els.documentConverterDialog?.close();
-  openImportMetadataDialogWithFiles(files);
+  await openImportMetadataDialogWithFiles(files);
 }
 
 function renderTrainingEnvironmentNotice() {
@@ -6411,7 +6529,7 @@ async function saveTrainingSample(sampleId) {
 }
 
 async function deleteTrainingSample(sampleId) {
-  if (!window.confirm('确定删除这条训练样本吗？')) return;
+  if (!await confirmAppDialog('确定删除这条训练样本吗？')) return;
   state.training.dataset = await window.scrutario.training.samples.delete({
     datasetId: selectedTrainingDatasetId(),
     sampleId
@@ -6452,7 +6570,7 @@ async function pastePendingTrainingImage(sampleId = state.training.selectedSampl
   const targetId = sampleId || await addTrainingSample();
   const sample = (state.training.dataset?.samples || []).find((item) => item.id === targetId);
   if (sample?.imageUrl || sample?.imageFile) {
-    const ok = window.confirm('这个条目已有截图，是否覆盖？');
+    const ok = await confirmAppDialog('这个条目已有截图，是否覆盖？');
     if (!ok) return;
   }
   state.training.sampleDrafts.set(targetId, {
@@ -6635,11 +6753,11 @@ async function submitTrainingTask() {
     return;
   }
   if (samples.length < 20) {
-    const ok = window.confirm('当前样本数量较少，适合验证流程，但未必能改善识别效果?是否继续提交训练？');
+    const ok = await confirmAppDialog('当前样本数量较少，适合验证流程，但未必能改善识别效果?是否继续提交训练？');
     if (!ok) return;
   }
   if ((els.trainingResultAction?.value || 'save-as') === 'replace') {
-    const ok = window.confirm('“替换当前模型”会让所选基底 OCR 默认使用训练结果?软件会先记录备份，之后可在模型备份里恢复?是否继续？');
+    const ok = await confirmAppDialog('“替换当前模型”会让所选基底 OCR 默认使用训练结果?软件会先记录备份，之后可在模型备份里恢复?是否继续？');
     if (!ok) return;
   }
   try {
@@ -6770,7 +6888,7 @@ async function importTrainedModel() {
 }
 
 async function removeTrainedModel(modelId) {
-  if (!window.confirm('确定删除这个训练模型吗？只会删除本软件管理的训练模型目录，不会删除训练集')) return;
+  if (!await confirmAppDialog('确定删除这个训练模型吗？只会删除本软件管理的训练模型目录，不会删除训练集')) return;
   try {
     state.training.models = await window.scrutario.training.models.remove(modelId);
     state.ocrProfilePackages = await window.scrutario.ocr.packages.list();
@@ -6784,7 +6902,7 @@ async function removeTrainedModel(modelId) {
 }
 
 async function restoreTrainingBackup(backupId) {
-  if (!window.confirm('确定恢复这个模型备份吗？恢复只会取消当前替换指针，不会删除训练成果')) return;
+  if (!await confirmAppDialog('确定恢复这个模型备份吗？恢复只会取消当前替换指针，不会删除训练成果')) return;
   try {
     await window.scrutario.training.backups.restore(backupId);
     state.training.backups = await window.scrutario.training.backups.list();
@@ -7732,10 +7850,10 @@ async function openImportDialogWithMixedFiles(files = []) {
       if (!pdfFiles.length) return;
     }
   }
-  openImportDialogWithFiles(importFiles);
+  await openImportDialogWithFiles(importFiles);
 }
 
-function openImportDialogWithFiles(files) {
+async function openImportDialogWithFiles(files) {
   setActivePage('reader');
   const importFiles = [...new Set((files || [])
     .map((filePath) => String(filePath || '').trim())
@@ -7750,28 +7868,120 @@ function openImportDialogWithFiles(files) {
     return;
   }
 
-  openImportMetadataDialogWithFiles(importFiles);
+  await openImportMetadataDialogWithFiles(importFiles);
 }
 
-function openImportMetadataDialogWithFiles(importFiles) {
+function defaultImportMetadataForFiles(importFiles = []) {
+  const firstName = importFiles[0]?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/i, '') || '';
+  return {
+    title: importFiles.length === 1 ? firstName : '',
+    author: '',
+    dynasty: '',
+    version: '',
+    tags: '',
+    remarks: ''
+  };
+}
+
+function normalizeImportMetadata(metadata: LooseObject = {}) {
+  return {
+    title: String(metadata.title || '').trim(),
+    author: String(metadata.author || '').trim(),
+    dynasty: String(metadata.dynasty || '').trim(),
+    version: String(metadata.version || '').trim(),
+    tags: String(metadata.tags || '').trim(),
+    remarks: String(metadata.remarks || '').trim()
+  };
+}
+
+function syncLegacyImportDialogFields(metadata: LooseObject = {}, autoOcr = true) {
+  const normalized = normalizeImportMetadata(metadata);
+  els.importTitle.value = normalized.title;
+  els.importAuthor.value = normalized.author;
+  els.importDynasty.value = normalized.dynasty;
+  els.importVersion.value = normalized.version;
+  els.importTags.value = normalized.tags;
+  els.importRemarks.value = normalized.remarks;
+  els.autoOcrCheckbox.checked = autoOcr !== false;
+}
+
+function collectLegacyImportMetadata() {
+  return normalizeImportMetadata({
+    title: els.importTitle.value,
+    author: els.importAuthor.value,
+    dynasty: els.importDynasty.value,
+    version: els.importVersion.value,
+    tags: els.importTags.value,
+    remarks: els.importRemarks.value
+  });
+}
+
+function finishImportFlow(payload: LooseObject = {}) {
+  if (!state.importFlowChild || state.importFlowFinished) return;
+  state.importFlowFinished = true;
+  window.scrutario?.importFlow?.finish?.(payload);
+}
+
+async function startImportFlowChild() {
+  if (!state.importFlowChild || state.importFlowStarted) return;
+  state.importFlowStarted = true;
+  document.body.classList.add('import-flow-child');
+  try {
+    const payload = await window.scrutario?.importFlow?.getStartPayload?.();
+    const files = Array.isArray(payload?.files) ? payload.files : [];
+    if (!files.length) {
+      finishImportFlow({ id: 'cancel' });
+      return;
+    }
+    state.importAutoOcr = payload.autoOcr !== false;
+    await openImportMetadataDialogWithFiles(files, payload.metadata || null);
+  } catch (error) {
+    showError(error, '导入流程启动失败');
+    finishImportFlow({ id: 'cancel' });
+  }
+}
+
+async function openImportMetadataDialogWithFiles(importFiles, metadata = null) {
+  if (!state.importFlowChild && window.scrutario?.importFlow?.show) {
+    const result = await window.scrutario.importFlow.show({
+      files: importFiles,
+      metadata: normalizeImportMetadata(metadata || state.importMetadata || defaultImportMetadataForFiles(importFiles)),
+      autoOcr: state.importAutoOcr !== false
+    });
+    await loadDocuments();
+    const targetId = Number(result?.selectedDocumentId || result?.documentIds?.[0] || 0);
+    if (targetId) await selectDocument(targetId, 1, 'reader');
+    return;
+  }
   state.selectedFiles = importFiles;
   state.documentImportMode = usesSpecialDocumentImport(importFiles) ? 'layout-pdf' : 'pdf';
-  const firstName = importFiles[0].split(/[\\/]/).pop().replace(/\.[^.]+$/i, '');
-  els.importTitle.value = importFiles.length === 1 ? firstName : '';
-  els.importAuthor.value = '';
-  els.importDynasty.value = '';
-  els.importVersion.value = '';
-  els.importTags.value = '';
-  els.importRemarks.value = '';
+  state.importMetadata = normalizeImportMetadata(metadata || state.importMetadata || defaultImportMetadataForFiles(importFiles));
+  state.importAutoOcr = state.importAutoOcr !== false;
   els.importFileSummary.textContent = importFiles.length === 1
     ? `已选择：${importFiles[0]}`
     : `已选择 ${importFiles.length} 个文件?导入时会按文件 hash 判断重复，重复资料会自动跳过`;
   syncDocumentImportModePanel();
+  syncLegacyImportDialogFields(state.importMetadata, state.importAutoOcr);
+  if (!state.importFlowChild && window.scrutario?.importWizard?.show) {
+    const result = await window.scrutario.importWizard.show({
+      files: importFiles,
+      metadata: state.importMetadata,
+      autoOcr: state.importAutoOcr
+    });
+    if (!result || result.id !== 'next') return;
+    state.importMetadata = normalizeImportMetadata(result.metadata || {});
+    state.importAutoOcr = result.autoOcr !== false;
+    syncLegacyImportDialogFields(state.importMetadata, state.importAutoOcr);
+    await importSelectedFilesWithMetadata(state.importMetadata, {
+      autoOcr: state.importAutoOcr,
+      closeLegacyDialog: false
+    });
+    return;
+  }
   els.importDialog.showModal();
 }
 
-async function confirmImport(event) {
-  event.preventDefault();
+async function importSelectedFilesWithMetadata(metadata: LooseObject = {}, options: LooseObject = {}) {
   if (!state.selectedFiles.length) return;
 
   els.confirmImportButton.disabled = true;
@@ -7783,17 +7993,10 @@ async function confirmImport(event) {
       autoOcr: false,
       documentImportMode: usesSpecialDocumentImport() ? 'layout-pdf' : 'pdf',
       ocrOptions: getOcrOptionsFromDialog(),
-      metadata: {
-        title: els.importTitle.value.trim(),
-        author: els.importAuthor.value.trim(),
-        dynasty: els.importDynasty.value.trim(),
-        version: els.importVersion.value.trim(),
-        tags: els.importTags.value.trim(),
-        remarks: els.importRemarks.value.trim()
-      }
+      metadata: normalizeImportMetadata(metadata)
     });
 
-    els.importDialog.close();
+    if (options.closeLegacyDialog !== false && els.importDialog.open) els.importDialog.close();
     await loadDocuments();
     const importedCount = imported.filter((item) => item.id && !item.duplicate && !item.error).length;
     const duplicateCount = imported.filter((item) => item.duplicate).length;
@@ -7815,13 +8018,14 @@ async function confirmImport(event) {
     showToast(parts.join('，') || '没有导入新资料');
     const freshImported = imported.filter((item) => item.id && !item.duplicate && !item.error);
     const ocrReadyImported = freshImported.filter((item) => item.needsOcr !== false);
-    if (els.autoOcrCheckbox.checked && ocrReadyImported.length === 1 && state.currentDocument?.id === ocrReadyImported[0].id) {
+    const shouldContinueOcr = options.autoOcr !== false;
+    if (shouldContinueOcr && ocrReadyImported.length === 1 && state.currentDocument?.id === ocrReadyImported[0].id) {
       state.pendingImportDocumentIds = ocrReadyImported.map((item) => item.id);
       openScanRulesDialog({
         initialRules: smartDefaultScanRules(),
         afterSave: 'ocr'
       });
-    } else if (els.autoOcrCheckbox.checked && ocrReadyImported.length > 1) {
+    } else if (shouldContinueOcr && ocrReadyImported.length > 1) {
       state.pendingImportDocumentIds = ocrReadyImported.map((item) => item.id);
       const defaultRules = smartDefaultScanRules();
       for (const item of ocrReadyImported) {
@@ -7835,6 +8039,11 @@ async function confirmImport(event) {
       });
     } else {
       state.pendingImportDocumentIds = [];
+      finishImportFlow({
+        id: 'done',
+        documentIds: freshImported.map((item) => item.id),
+        selectedDocumentId: firstAvailable?.id || 0
+      });
     }
   } catch (error) {
     setOperationProgress({ title: '导入资料失败', message: friendlyError(error, '导入失败'), percent: 100, done: true });
@@ -7842,6 +8051,22 @@ async function confirmImport(event) {
   } finally {
     els.confirmImportButton.disabled = false;
     els.confirmImportButton.textContent = '下一步';
+  }
+}
+
+async function confirmImport(event) {
+  event.preventDefault();
+  state.importMetadata = collectLegacyImportMetadata();
+  state.importAutoOcr = els.autoOcrCheckbox.checked;
+  const keepFlowAlive = state.importFlowChild;
+  if (keepFlowAlive) state.wizardStepTransition = true;
+  try {
+    await importSelectedFilesWithMetadata(state.importMetadata, {
+      autoOcr: state.importAutoOcr,
+      closeLegacyDialog: true
+    });
+  } finally {
+    if (keepFlowAlive) state.wizardStepTransition = false;
   }
 }
 
@@ -7901,7 +8126,7 @@ async function deleteSelectedDocuments() {
     .filter(Boolean)
     .slice(0, 4)
     .join('、');
-  const confirmed = window.confirm(`确定删除选中的 ${ids.length} 份资料吗？\n\n${titles}${ids.length > 4 ? ' 等' : ''}\n\n只会删除本软件资料库中的 PDF 副本、OCR 文本、校对文本、索引和任务记录，不会删除原始 PDF 文件`);
+  const confirmed = await confirmAppDialog(`确定删除选中的 ${ids.length} 份资料吗？\n\n${titles}${ids.length > 4 ? ' 等' : ''}\n\n只会删除本软件资料库中的 PDF 副本、OCR 文本、校对文本、索引和任务记录，不会删除原始 PDF 文件`);
   if (!confirmed) return;
 
   els.batchDeleteButton.disabled = true;
@@ -8123,7 +8348,7 @@ async function togglePauseResumeOcr() {
 
 async function cancelCurrentOcr() {
   if (!state.currentDocument) return;
-  const ok = window.confirm('取消后已保存的页不会删除，未完成页可稍后重试?确定取消？');
+  const ok = await confirmAppDialog('取消后已保存的页不会删除，未完成页可稍后重试?确定取消？');
   if (!ok) return;
   try {
     await window.scrutario.documents.cancelOcr(state.currentDocument.id);
@@ -8343,6 +8568,10 @@ for (const button of els.navButtons) {
 els.importForm.addEventListener('submit', confirmImport);
 els.closeImportButton?.addEventListener('click', () => els.importDialog.close());
 els.cancelImportButton.addEventListener('click', () => els.importDialog.close());
+els.importDialog?.addEventListener('close', () => {
+  if (state.wizardStepTransition) return;
+  finishImportFlow({ id: 'cancel' });
+});
 els.documentConverterForm?.addEventListener('submit', (event) => {
   event.preventDefault();
   continueDocumentConverterImport();
@@ -8426,7 +8655,7 @@ els.cancelScanRulesButton.addEventListener('click', async () => {
     await cleanupPendingImport('已返回导入资料步骤');
     if (state.selectedFiles.length) {
       els.confirmImportButton.textContent = '下一步';
-      els.importDialog.showModal();
+      await openImportMetadataDialogWithFiles(state.selectedFiles, state.importMetadata);
     }
     state.wizardStepTransition = false;
     return;
@@ -8438,8 +8667,10 @@ els.cancelScanRulesButton.addEventListener('click', async () => {
 els.scanRulesDialog.addEventListener('close', () => {
   if (state.wizardStepTransition) return;
   if (state.scanRulesAfterSave === 'ocr') {
+    const documentIds = [...state.pendingImportDocumentIds];
     state.scanRulesAfterSave = null;
     state.pendingImportDocumentIds = [];
+    finishImportFlow({ id: 'cancel', documentIds, selectedDocumentId: documentIds[0] || 0 });
     els.saveScanRulesButton.textContent = '保存';
     els.cancelScanRulesButton.textContent = '关闭';
     showToast('已关闭 OCR 配置，资料已保留，不会加入 OCR 队列');
@@ -8448,7 +8679,9 @@ els.scanRulesDialog.addEventListener('close', () => {
 els.ocrProfileDialog.addEventListener('close', () => {
   if (state.wizardStepTransition) return;
   if (state.pendingImportDocumentIds.length) {
+    const documentIds = [...state.pendingImportDocumentIds];
     state.pendingImportDocumentIds = [];
+    finishImportFlow({ id: 'cancel', documentIds, selectedDocumentId: documentIds[0] || 0 });
     showToast('已关闭 OCR 方案选择，资料已保留，不会加入 OCR 队列');
   }
 });
@@ -8664,6 +8897,97 @@ els.scanRuleDirection.addEventListener('change', () => {
     renderScanRules();
   }
 });
+
+const WINDOW_DRAG_HANDLE_SELECTOR = [
+  '#windowDragStrip',
+  '.window-drag-strip',
+  '.topbar',
+  '.document-strip',
+  '.reader-toolbar',
+  '.manager-header',
+  '.immersive-topbar'
+].join(',');
+
+const WINDOW_DRAG_BLOCK_SELECTOR = [
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'summary',
+  'details',
+  'a',
+  'label',
+  'dialog',
+  '[role="button"]',
+  '[contenteditable="true"]',
+  '.current-tools',
+  '.reader-actions',
+  '.toolbar-card',
+  '.settings-header-actions',
+  '.immersive-actions',
+  '.toolbar-more-popover'
+].join(',');
+
+function windowDragPayload(event) {
+  return {
+    screenX: Number(event.screenX),
+    screenY: Number(event.screenY)
+  };
+}
+
+function canStartNativeWindowDrag(event) {
+  if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return false;
+  const target = event.target;
+  if (!target?.closest) return false;
+  if (target.closest(WINDOW_DRAG_BLOCK_SELECTOR)) return false;
+  return Boolean(target.closest(WINDOW_DRAG_HANDLE_SELECTOR));
+}
+
+function flushNativeWindowDragMove() {
+  const drag = state.nativeWindowDrag;
+  if (!drag) return;
+  drag.raf = 0;
+  if (!drag.pending) return;
+  window.scrutario?.app?.windowDrag?.move(drag.pending);
+  drag.pending = null;
+}
+
+function moveNativeWindowDrag(event) {
+  const drag = state.nativeWindowDrag;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  drag.pending = windowDragPayload(event);
+  if (!drag.raf) drag.raf = requestAnimationFrame(flushNativeWindowDragMove);
+  event.preventDefault();
+}
+
+function endNativeWindowDrag(event) {
+  const drag = state.nativeWindowDrag;
+  if (!drag || (event?.pointerId && drag.pointerId !== event.pointerId)) return;
+  if (drag.raf) cancelAnimationFrame(drag.raf);
+  if (drag.pending) window.scrutario?.app?.windowDrag?.move(drag.pending);
+  state.nativeWindowDrag = null;
+  window.scrutario?.app?.windowDrag?.end();
+  window.removeEventListener('pointermove', moveNativeWindowDrag, true);
+  window.removeEventListener('pointerup', endNativeWindowDrag, true);
+  window.removeEventListener('pointercancel', endNativeWindowDrag, true);
+  event?.preventDefault?.();
+}
+
+function startNativeWindowDrag(event) {
+  if (!canStartNativeWindowDrag(event)) return;
+  state.nativeWindowDrag = {
+    pointerId: event.pointerId,
+    raf: 0,
+    pending: null
+  };
+  window.scrutario?.app?.windowDrag?.start(windowDragPayload(event));
+  window.addEventListener('pointermove', moveNativeWindowDrag, true);
+  window.addEventListener('pointerup', endNativeWindowDrag, true);
+  window.addEventListener('pointercancel', endNativeWindowDrag, true);
+  event.preventDefault();
+}
+
+document.addEventListener('pointerdown', startNativeWindowDrag, true);
 els.ruleCanvas.addEventListener('pointerdown', startRuleDraw);
 els.ruleCanvas.addEventListener('pointermove', moveRuleDraw);
 els.ruleCanvas.addEventListener('pointermove', (event) => {
@@ -9198,21 +9522,26 @@ setActivePage('reader');
 setTextMode('read');
 syncSettingsControls();
 
-loadDocuments().catch((error) => {
+loadDocuments()
+  .then(() => startImportFlowChild())
+  .catch((error) => {
   showError(error, '启动失败');
-});
+  });
 
-scheduleIdleTask(() => refreshStoragePaths().catch(() => {}), 900);
-scheduleIdleTask(() => refreshDocumentConverters().catch(() => {}), 1500);
-scheduleIdleTask(() => refreshTrainingPackages().catch(() => {}), 1900);
-scheduleIdleTask(() => autoCheckUpdatesOnStart().catch(() => {}), 2600);
-setInterval(() => {
-  autoCheckUpdatesOnStart().catch(() => {});
-}, 6 * 60 * 60 * 1000);
+if (!state.importFlowChild) {
+  scheduleIdleTask(() => refreshStoragePaths().catch(() => {}), 900);
+  scheduleIdleTask(() => refreshDocumentConverters().catch(() => {}), 1500);
+  scheduleIdleTask(() => refreshTrainingPackages().catch(() => {}), 1900);
+  scheduleIdleTask(() => autoCheckUpdatesOnStart().catch(() => {}), 2600);
+  setInterval(() => {
+    autoCheckUpdatesOnStart().catch(() => {});
+  }, 6 * 60 * 60 * 1000);
+}
 
 window.scrutario.ocr.onProgress((payload) => {
   if (!payload?.documentId) return;
-  state.ocrProgress[payload.documentId] = payload;
+  state.ocrProgress[payload.documentId] = mergeOcrProgress(state.ocrProgress[payload.documentId], payload);
+  payload = state.ocrProgress[payload.documentId];
   if (state.currentDocument?.id === payload.documentId) {
     if (payload.stage === 'ocr_queued') state.currentDocument.status = 'ocr_queued';
     if (payload.stage === 'ocr_start') state.currentDocument.status = 'ocr_running';

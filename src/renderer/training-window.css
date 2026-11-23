@@ -66,12 +66,26 @@ body {
   letter-spacing: 0;
 }
 
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 12px;
+  right: 150px;
+  height: env(titlebar-area-height, 32px);
+  min-height: 28px;
+  z-index: 1000;
+  pointer-events: auto;
+  -webkit-app-region: drag;
+}
+
 button,
 input,
 select,
 textarea {
   font: inherit;
   border-radius: var(--radius);
+  -webkit-app-region: no-drag;
 }
 
 button {
@@ -144,6 +158,8 @@ textarea:focus-visible {
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel) 96%, var(--bg));
   box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
+  -webkit-app-region: drag;
+  user-select: none;
 }
 
 .app-header h1 {
@@ -163,6 +179,7 @@ textarea:focus-visible {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  -webkit-app-region: no-drag;
 }
 
 .header-actions button {

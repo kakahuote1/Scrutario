@@ -1,0 +1,42 @@
+{
+  "format": "scrutario.trained-model",
+  "version": 1,
+  "id": "trained-1779138321099-85cdfa",
+  "name": "matrix-cnocr-doc",
+  "baseModelId": "cnocr-doc",
+  "basePackageId": "cnocr-doc",
+  "trainingKind": "correction-layer",
+  "modelKind": "correction-layer",
+  "datasetId": "dataset-1779138318266-4066e7",
+  "datasetName": "烟测训练集",
+  "sampleCount": 20,
+  "validationCount": 4,
+  "action": "save-as",
+  "availableInOcr": true,
+  "activationBlockedReason": "",
+  "description": "训练样本生成的 OCR 文字识别模型。",
+  "applicableTo": "只建议用于同一刻本、同一字体或相似扫描来源?",
+  "notes": "",
+  "profilePatch": {
+    "trainedModelDir": "D:\\cursor\\workplace\\search\\tmp\\training-smoke\\userData\\train\\models\\trained-1779138321099-85cdfa\\payload"
+  },
+  "capability": {
+    "speed": "中等",
+    "accuracy": "随训练数据变化",
+    "modes": [
+      "fast",
+      "balanced",
+      "accurate"
+    ]
+  },
+  "validation": {
+    "sampleCount": 20,
+    "beforeErrorRate": 0.2,
+    "afterErrorRate": 0.18,
+    "conclusion": "轻微改善",
+    "validationCount": 4,
+    "improvement": "minor",
+    "autoEnableAllowed": true
+  },
+  "createdAt": "2026-05-18T21:05:21.111Z"
+}

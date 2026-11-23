@@ -1,0 +1,13 @@
+{
+  "id": "scrutario-ocr-training",
+  "name": "Scrutario OCR training runtime",
+  "version": "0.1.0",
+  "description": "Bundled local training runtime for Scrutario. It runs without user-side environment setup.",
+  "createdAt": "2026-05-14T00:00:00.000Z",
+  "verifiedAt": "2026-05-14T00:00:00.000Z",
+  "lastSelfTest": {
+    "ok": true,
+    "time": "2026-05-14T00:00:00.000Z",
+    "source": "bundled"
+  }
+}

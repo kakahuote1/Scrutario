@@ -78,13 +78,72 @@ body::before {
   -webkit-app-region: drag;
 }
 
+.window-drag-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 150px;
+  height: env(titlebar-area-height, 32px);
+  min-height: 28px;
+  z-index: 15000;
+  pointer-events: auto;
+  cursor: default;
+  -webkit-app-region: drag;
+}
+
+body.import-flow-child {
+  overflow: hidden;
+}
+
+body.import-flow-child .app-shell,
+body.import-flow-child .window-drag-strip,
+body.import-flow-child::before {
+  display: none !important;
+}
+
+body.import-flow-child dialog[open] {
+  width: min(100vw - 28px, 1280px);
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 28px);
+}
+
+body.import-flow-child .scan-rules-dialog[open],
+body.import-flow-child .ocr-profile-dialog[open] {
+  height: calc(100vh - 28px);
+}
+
+.brand-lockup,
+.document-strip,
+.reader-toolbar,
+.manager-header,
+.immersive-topbar {
+  -webkit-app-region: no-drag;
+  user-select: none;
+}
+
+.topbar {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
 button,
 input,
 select,
 textarea,
 summary,
 a,
-[role="button"] {
+[role="button"],
+label,
+dialog,
+.context-menu,
+.toolbar-more-popover,
+.topbar .command-button,
+.current-tools,
+.reader-toolbar .toolbar-card,
+.reader-toolbar .reader-actions,
+.settings-header-actions,
+.immersive-actions,
+.brand-mark {
   font-family: inherit;
   -webkit-app-region: no-drag;
 }
@@ -109,7 +168,7 @@ button {
   grid-column: 1;
   grid-row: 1;
   width: 72px;
-  height: 100vh;
+  height: 100%;
   min-height: 0;
   display: flex !important;
   flex-direction: column;
@@ -162,12 +221,17 @@ button {
 .top-actions {
   width: 100%;
   flex: 1;
+  min-height: 0;
   display: flex !important;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
   margin-top: 8px;
+}
+
+.topbar .rail-theme-toggle {
+  margin-top: auto;
 }
 
 .command-button {
@@ -282,7 +346,7 @@ button {
 .workspace {
   grid-column: 2;
   grid-row: 1;
-  height: 100vh;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   display: grid !important;
@@ -311,7 +375,7 @@ body.settings-active .work-area {
 }
 
 .library-rail {
-  height: 100vh;
+  height: 100%;
   min-height: 0;
   display: grid !important;
   grid-template-columns: 58px minmax(0, 1fr);

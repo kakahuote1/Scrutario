@@ -1,0 +1,9 @@
+{
+  "format": "scrutario.dataset.local",
+  "version": 1,
+  "id": "default",
+  "name": "默认训练集",
+  "createdAt": "2026-05-18T21:05:17.639Z",
+  "updatedAt": "2026-05-18T21:05:17.642Z",
+  "samples": []
+}

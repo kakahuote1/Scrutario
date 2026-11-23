@@ -1,0 +1,67 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="scrutario-bg" x1="78" y1="62" x2="434" y2="450" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f8f1e6"/>
+      <stop offset="1" stop-color="#e8dcc8"/>
+    </linearGradient>
+    <linearGradient id="scrutario-cover" x1="122" y1="112" x2="344" y2="358" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3e5b64"/>
+      <stop offset="1" stop-color="#24373d"/>
+    </linearGradient>
+    <linearGradient id="scrutario-page" x1="124" y1="126" x2="382" y2="338" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fffdf7"/>
+      <stop offset="1" stop-color="#f2e8d8"/>
+    </linearGradient>
+    <linearGradient id="scrutario-lens" x1="284" y1="238" x2="414" y2="368" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f8e7b6"/>
+      <stop offset="1" stop-color="#c89a3b"/>
+    </linearGradient>
+    <linearGradient id="scrutario-handle" x1="366" y1="360" x2="434" y2="428" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8d5b3e"/>
+      <stop offset="1" stop-color="#5e3a28"/>
+    </linearGradient>
+    <filter id="scrutario-shadow" x="40" y="44" width="432" height="426" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#6b5b45" flood-opacity=".18"/>
+    </filter>
+    <filter id="scrutario-soft" x="96" y="104" width="308" height="258" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000" flood-opacity=".12"/>
+    </filter>
+  </defs>
+  <g>
+    <animateTransform attributeName="transform" type="scale" dur="2.4s" repeatCount="indefinite" values="1;1.018;1" keyTimes="0;0.5;1" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1"/>
+    <rect x="56" y="56" width="400" height="400" rx="92" fill="url(#scrutario-bg)"/>
+  </g>
+  <g filter="url(#scrutario-shadow)">
+    <rect x="108" y="110" width="252" height="248" rx="22" fill="url(#scrutario-cover)"/>
+  </g>
+  <g filter="url(#scrutario-soft)">
+    <path d="M128 132c42-12 86-11 116 8 4 3 8 7 12 11v183c-6-5-12-9-20-12-34-14-71-13-108-2V132Z" fill="url(#scrutario-page)"/>
+    <path d="M256 151c4-4 8-8 12-11 30-19 74-20 116-8v188c-37-11-74-12-108 2-8 3-14 7-20 12V151Z" fill="url(#scrutario-page)"/>
+    <path d="M252 144c2-2 3-3 4-3s2 1 4 3v194c-2-3-3-4-4-4s-2 1-4 4V144Z" fill="#d8c8af"/>
+    <path d="M245 143c-31-19-74-21-113-10v7c38-10 78-10 109 7 5 3 10 7 15 12v-8c-4-4-8-6-11-8Z" fill="#efe2cc" opacity=".85"/>
+    <path d="M267 143c31-19 74-21 113-10v7c-38-10-78-10-109 7-5 3-10 7-15 12v-8c4-4 8-6 11-8Z" fill="#efe2cc" opacity=".85"/>
+  </g>
+  <g opacity=".45" stroke="#9c8468" stroke-width="4" stroke-linecap="round">
+    <line x1="150" y1="180" x2="224" y2="180"/>
+    <line x1="150" y1="208" x2="214" y2="208"/>
+    <line x1="150" y1="236" x2="220" y2="236"/>
+    <line x1="150" y1="264" x2="204" y2="264"/>
+    <line x1="288" y1="180" x2="362" y2="180"/>
+    <line x1="298" y1="208" x2="362" y2="208"/>
+    <line x1="292" y1="236" x2="362" y2="236"/>
+    <line x1="308" y1="264" x2="362" y2="264"/>
+  </g>
+  <g filter="url(#scrutario-shadow)">
+    <g>
+      <animateTransform attributeName="transform" type="rotate" dur="3.6s" repeatCount="indefinite" values="0 334 306;-5 334 306;4 334 306;-2 334 306;0 334 306;0 334 306" keyTimes="0;.12;.24;.34;.46;1" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1"/>
+      <circle cx="334" cy="306" r="66" fill="url(#scrutario-lens)"/>
+      <circle cx="334" cy="306" r="50" fill="#fff9ec" fill-opacity=".74" stroke="#fff6de" stroke-width="4"/>
+      <path d="M305 278c10-12 27-19 42-17" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".7"/>
+      <text x="334" y="324" text-anchor="middle" font-size="58" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" fill="#6f5a45" opacity="0">S
+        <animate attributeName="opacity" dur="3.6s" repeatCount="indefinite" values="0;0;1;1;.15;0" keyTimes="0;.24;.38;.56;.7;1"/>
+      </text>
+      <rect x="374" y="354" width="28" height="88" rx="14" transform="rotate(-45 374 354)" fill="url(#scrutario-handle)"/>
+      <rect x="382" y="362" width="12" height="72" rx="6" transform="rotate(-45 382 362)" fill="#a97756" opacity=".5"/>
+    </g>
+  </g>
+</svg>

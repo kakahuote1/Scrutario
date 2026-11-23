@@ -58,6 +58,7 @@ async function main() {
   env.SCRUTARIO_SMOKE_UI_INTERACTIONS = '1';
   env.SCRUTARIO_SMOKE_OUT = smokeOut;
   env.SCRUTARIO_USER_DATA_DIR = userDataDir;
+  env.SCRUTARIO_SMOKE_IMPORT_FLOW_FILE = path.join(userDataDir, 'seed-source.pdf');
 
   const appPath = process.env.SCRUTARIO_SMOKE_APP_PATH || electronPath;
   const appArgs = process.env.SCRUTARIO_SMOKE_APP_PATH ? [] : ['.'];
@@ -73,9 +74,14 @@ async function main() {
   child.stderr.on('data', (chunk) => { stderr += chunk.toString('utf8'); });
 
   const code = await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      resolve(124);
+    }, Number(process.env.SCRUTARIO_UI_INTERACTION_TIMEOUT_MS || 45000));
     child.on('exit', (exitCode) => resolve(exitCode ?? 0));
+    child.on('exit', () => clearTimeout(timer));
   });
-  if (code !== 0) throw new Error(stderr || `Electron UI interaction smoke exited with ${code}`);
+  if (code !== 0) throw new Error(stderr || stdout || `Electron UI interaction smoke exited with ${code}`);
 
   const payload = JSON.parse(await fs.readFile(smokeOut, 'utf8'));
   if (!payload.ok || !payload.uiInteractions?.ok || !payload.nativeRuleMouse?.ok) {
@@ -83,6 +89,8 @@ async function main() {
   }
   console.log(JSON.stringify({
     uiInteractions: payload.uiInteractions,
+    detachedImportFlow: payload.detachedImportFlow,
+    windowChrome: payload.windowChrome,
     nativeRuleMouse: payload.nativeRuleMouse
   }));
   await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});

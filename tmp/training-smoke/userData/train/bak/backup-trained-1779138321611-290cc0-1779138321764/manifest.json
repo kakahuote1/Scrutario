@@ -1,0 +1,14 @@
+{
+  "id": "backup-trained-1779138321611-290cc0-1779138321764",
+  "format": "scrutario.model-backup",
+  "version": 1,
+  "backupType": "trained-model",
+  "modelId": "trained-1779138321611-290cc0",
+  "modelName": "烟测更新模型",
+  "baseModelId": "tesseract5",
+  "basePackageId": "tesseract5",
+  "reason": "manual",
+  "createdAt": "2026-05-18T21:05:21.783Z",
+  "packageFormat": "scrutario.model",
+  "restoredAt": "2026-05-18T21:05:21.950Z"
+}

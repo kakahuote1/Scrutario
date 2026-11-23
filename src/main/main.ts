@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, shell } = require('electron');
 const path = require('node:path');
 const fsSync = require('node:fs');
 const fs = require('node:fs/promises');
@@ -36,6 +36,7 @@ let documentConverterManager;
 let trainingManager;
 let trainingWindow;
 let pendingTrainingCapture = null;
+const windowDragSessions = new Map();
 const ocrControls = new Map();
 const ocrQueue = [];
 const ocrPersistState = new Map();
@@ -44,7 +45,8 @@ let logPath = '';
 let appIsQuitting = false;
 let startupWindowLoadPromise: Promise<boolean> = Promise.resolve(false);
 let autoUpdater: LooseObject | null = null;
-const isSmokeRun = process.env.SCRUTARIO_SMOKE === '1' || process.argv.includes('--smoke');
+const isFirstLaunchSmoke = process.env.SCRUTARIO_SMOKE_FIRST_LAUNCH === '1';
+const isSmokeRun = process.env.SCRUTARIO_SMOKE === '1' || process.argv.includes('--smoke') || isFirstLaunchSmoke;
 if (isSmokeRun) {
   app.disableHardwareAcceleration();
 }
@@ -69,6 +71,7 @@ let logSequence = 0;
 const OCR_CHECKPOINT_PERSIST_PAGES = positiveInteger(process.env.SCRUTARIO_OCR_CHECKPOINT_PERSIST_PAGES, 40);
 const OCR_CHECKPOINT_PERSIST_MS = positiveInteger(process.env.SCRUTARIO_OCR_CHECKPOINT_PERSIST_MS, 30000);
 const isScreenshotSmoke = Boolean(process.env.SCRUTARIO_SCREENSHOT_DIR);
+const shouldShowSmokeWindow = isScreenshotSmoke || isFirstLaunchSmoke;
 const PORTABLE_DATA_DIR = 'data';
 const APP_DATA_MARKER = '.scrutario-owned';
 const UPDATE_CONFIG_FILE = 'updates.json';
@@ -1375,20 +1378,39 @@ async function captureUiScreenshots() {
       await captureToFile(filePath);
       captures.push(filePath);
     }
-    const importDialogCaptured = await runScript('continue to import metadata dialog', `
+    await runScript('continue to import metadata dialog', `
       (async () => {
         if (document.querySelector('#documentConverterDialog')?.open && typeof continueDocumentConverterImport === 'function') {
           continueDocumentConverterImport();
         }
-        await new Promise((resolve) => setTimeout(resolve, 260));
-        return Boolean(document.querySelector('#importDialog')?.open);
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        return true;
       })();
     `);
+    const importWizardWindow = BrowserWindow.getAllWindows()
+      .find((win) => {
+        const id = safeWindowWebContentsId(win);
+        return id !== null
+          && win !== mainWindow
+          && win !== trainingWindow
+          && (importWizardSessions.has(id) || importFlowSessions.has(id));
+      });
+    const importDialogCaptured = importWizardWindow
+      || await runScript('check legacy import metadata dialog', `Boolean(document.querySelector('#importDialog')?.open);`);
     if (importDialogCaptured) {
       const filePath = path.join(screenshotDir, 'import-dialog.png');
-      await captureToFile(filePath);
+      const importWizardContents = safeWindowWebContents(importWizardWindow);
+      const importWizardId = safeWindowWebContentsId(importWizardWindow);
+      if (importWizardWindow && importWizardContents && importWizardId !== null) {
+        const image = await importWizardContents.capturePage();
+        await fs.writeFile(filePath, image.toPNG());
+        const settleImportWizard = importWizardSessions.get(importWizardId) || importFlowSessions.get(importWizardId);
+        if (typeof settleImportWizard === 'function') settleImportWizard({ id: 'cancel' });
+      } else {
+        await captureToFile(filePath);
+        await runScript('close import dialog', `document.querySelector('#importDialog')?.close();`);
+      }
       captures.push(filePath);
-      await runScript('close import dialog', `document.querySelector('#importDialog')?.close();`);
 
       const layoutPreviewCaptured = await runScript('import layout PDF document preview', `
         (async () => {
@@ -1565,7 +1587,9 @@ async function captureUiScreenshots() {
       await runScript('close scan region context menu', 'closeScanRegionContextMenu();');
     }
     await runScript('open ocr profile dialog', `
+      state.wizardStepTransition = true;
       document.querySelector('#scanRulesDialog')?.close();
+      state.wizardStepTransition = false;
       openOcrProfileDialog({ documentIds: [state.currentDocument?.id].filter(Boolean) });
     `);
     await wait(420);
@@ -1752,6 +1776,126 @@ async function runLargePdfUiResponsivenessSmoke(pdfPath) {
 }
 
 async function runUiInteractionSmoke() {
+  console.log('[smoke-ui] drag probe start');
+  const dragProbeStart = mainWindow.getPosition();
+  const dragProbeSizeStart = mainWindow.getSize();
+  const dragProbeContentSizeStart = mainWindow.getContentSize();
+  const dragProbeContentBoundsStart = mainWindow.getContentBounds();
+  await mainWindow.webContents.executeJavaScript(`
+    (() => {
+      const target = document.querySelector('.topbar');
+      if (!target) throw new Error('missing topbar for native window drag probe');
+      const rect = target.getBoundingClientRect();
+      target.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 91,
+        pointerType: 'mouse',
+        button: 0,
+        buttons: 1,
+        clientX: rect.left + 28,
+        clientY: rect.top + Math.min(28, rect.height / 2),
+        screenX: 260,
+        screenY: 220
+      }));
+      window.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 91,
+        pointerType: 'mouse',
+        button: 0,
+        buttons: 1,
+        clientX: rect.left + 58,
+        clientY: rect.top + Math.min(44, rect.height / 2 + 16),
+        screenX: 290,
+        screenY: 236
+      }));
+      window.dispatchEvent(new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 91,
+        pointerType: 'mouse',
+        button: 0,
+        buttons: 0,
+        clientX: rect.left + 58,
+        clientY: rect.top + Math.min(44, rect.height / 2 + 16),
+        screenX: 290,
+        screenY: 236
+      }));
+      return true;
+    })();
+  `, true);
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  const dragProbeEnd = mainWindow.getPosition();
+  const dragProbeSizeEnd = mainWindow.getSize();
+  const dragProbeContentSizeEnd = mainWindow.getContentSize();
+  mainWindow.setContentBounds(dragProbeContentBoundsStart, false);
+  if (Math.abs(dragProbeEnd[0] - dragProbeStart[0]) < 8 || Math.abs(dragProbeEnd[1] - dragProbeStart[1]) < 4) {
+    throw new Error(`main window native drag probe failed: ${JSON.stringify({ dragProbeStart, dragProbeEnd })}`);
+  }
+  if (Math.abs(dragProbeSizeEnd[0] - dragProbeSizeStart[0]) > 1 || Math.abs(dragProbeSizeEnd[1] - dragProbeSizeStart[1]) > 1) {
+    throw new Error(`main window drag resized the window frame: ${JSON.stringify({ dragProbeSizeStart, dragProbeSizeEnd, dragProbeContentSizeStart, dragProbeContentSizeEnd })}`);
+  }
+
+  console.log('[smoke-ui] app dialog probe start');
+  const dialogPromise = mainWindow.webContents.executeJavaScript(`
+    window.scrutario.dialogs.show({
+      title: 'Smoke Dialog',
+      message: 'Dialog center check',
+      buttons: [
+        { id: 'cancel', label: 'Cancel' },
+        { id: 'ok', label: 'OK', role: 'primary' }
+      ],
+      defaultId: 'ok',
+      cancelId: 'cancel'
+    })
+  `, true);
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  const appDialogWindow = BrowserWindow.getAllWindows()
+    .find((win) => {
+      const contents = safeWindowWebContents(win);
+      return win !== mainWindow && win !== trainingWindow && Boolean(contents?.getURL().startsWith('data:text/html'));
+    });
+  if (!appDialogWindow) {
+    const windows = BrowserWindow.getAllWindows().map((win) => ({
+      id: win.id,
+      destroyed: win.isDestroyed(),
+      visible: !win.isDestroyed() && win.isVisible(),
+      url: safeWindowWebContents(win)?.getURL().slice(0, 80) || ''
+    }));
+    throw new Error(`app-owned dialog window was not created: ${JSON.stringify(windows)}`);
+  }
+  const appDialogContents = safeWindowWebContents(appDialogWindow);
+  if (!appDialogContents) throw new Error('app-owned dialog webContents was destroyed before verification');
+  if (appDialogContents.isLoading()) {
+    await Promise.race([
+      new Promise((resolve) => appDialogContents.once('did-finish-load', resolve)),
+      new Promise((resolve) => setTimeout(resolve, 1500))
+    ]);
+  }
+  const dialogBounds = appDialogWindow.getBounds();
+  const display = screen.getDisplayMatching(dialogBounds);
+  const workArea = display.workArea || display.bounds;
+  if (
+    dialogBounds.x < workArea.x
+    || dialogBounds.y < workArea.y
+    || dialogBounds.x + dialogBounds.width > workArea.x + workArea.width
+    || dialogBounds.y + dialogBounds.height > workArea.y + workArea.height
+  ) {
+    throw new Error(`app-owned dialog is not inside the visible screen: ${JSON.stringify({ dialogBounds, workArea })}`);
+  }
+  const settleAppDialog = appDialogSessions.get(appDialogContents.id);
+  if (typeof settleAppDialog !== 'function') {
+    throw new Error('app-owned dialog session was not registered');
+  }
+  settleAppDialog('ok');
+  const dialogResult = await Promise.race([
+    dialogPromise,
+    new Promise((_resolve, reject) => setTimeout(() => reject(new Error('app-owned dialog response timed out')), 2500))
+  ]);
+  if (dialogResult?.id !== 'ok') throw new Error(`app-owned dialog returned wrong result: ${JSON.stringify(dialogResult)}`);
+
+  console.log('[smoke-ui] renderer interaction probe start');
   const result = await mainWindow.webContents.executeJavaScript(`
     (async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -1824,10 +1968,30 @@ async function runUiInteractionSmoke() {
       };
       const profile = () => getActiveScanProfile();
       const regions = () => profile().regions || [];
+      const appRegion = (selector) => {
+        const element = document.querySelector(selector);
+        assert(element, 'missing drag audit target: ' + selector);
+        const style = getComputedStyle(element);
+        return style.getPropertyValue('-webkit-app-region') || style.webkitAppRegion || '';
+      };
+      const pseudoAppRegion = (selector, pseudo) => {
+        const element = document.querySelector(selector);
+        assert(element, 'missing pseudo drag audit target: ' + selector);
+        const style = getComputedStyle(element, pseudo);
+        return style.getPropertyValue('-webkit-app-region') || style.webkitAppRegion || '';
+      };
 
       setActivePage('reader');
       await sleep(250);
       assert(state.currentDocument, 'no current document for UI interaction smoke');
+      assert(typeof window.scrutario?.app?.windowDrag?.start === 'function', 'manual window drag bridge is missing');
+      assert(document.querySelector('#windowDragStrip'), 'manual titlebar drag strip is missing');
+      assert(appRegion('#windowDragStrip') === 'drag', 'top titlebar drag strip must use CSS app-region drag');
+      assert(pseudoAppRegion('body', '::before') === 'drag', 'top titlebar pseudo region must be draggable');
+      assert(appRegion('.topbar') === 'drag', 'main activity rail background should be draggable');
+      assert(appRegion('.document-strip') === 'no-drag', 'document header should use manual drag, not CSS app-region drag');
+      assert(appRegion('.reader-toolbar') === 'no-drag', 'reader toolbar should use manual drag, not CSS app-region drag');
+      assert(appRegion('#prevPageButton') === 'no-drag', 'reader toolbar controls should not drag the window');
       const primarySmokeDocument = state.documents.find((doc) => doc.title === '交互验收样本') || state.documents[0];
       if (primarySmokeDocument && state.currentDocument.id !== primarySmokeDocument.id) {
         await selectDocument(primarySmokeDocument.id, 1, 'reader');
@@ -1920,18 +2084,13 @@ async function runUiInteractionSmoke() {
       await sleep(80);
       assert(state.settingsDirtyKeys.has('keybinds'), 'key binding change did not mark settings dirty');
       assert(!state.awaitingInfoKey, 'key binding capture stayed active after assigning a key');
-      assert(leaveSettingsWithPrompt('reader') === false, 'dirty settings should open the app leave dialog');
-      await sleep(80);
-      assert(document.querySelector('#settingsLeaveDialog')?.open, 'settings leave dialog did not open');
-      setOperationProgress({ title: 'progress layer smoke', message: 'testing top layer', percent: 45 });
-      await sleep(80);
-      const progressPopup = document.querySelector('#operationProgressPopup');
-      assert(progressPopup && (!progressPopup.matches || progressPopup.matches(':popover-open') || !progressPopup.hidden), 'operation progress popup did not show while a dialog was open');
-      document.querySelector('#settingsLeaveSaveButton')?.click();
+      const settingsLeaveResult = await leaveSettingsWithPrompt('reader');
+      assert(settingsLeaveResult === true, 'dirty settings app dialog did not save and leave settings');
       await sleep(120);
+      const progressPopup = document.querySelector('#operationProgressPopup');
       setOperationProgress({ title: 'progress layer smoke', message: 'done', percent: 100, active: false });
       assert(state.activePage === 'reader', 'settings leave save did not return to reader');
-      assert(!document.querySelector('#settingsLeaveDialog')?.open, 'settings leave dialog stayed open after saving');
+      assert(!document.querySelector('#settingsLeaveDialog')?.open, 'legacy settings leave dialog should not open');
       assert(!state.awaitingInfoKey && !state.awaitingExcludeKey, 'key capture stayed active after settings leave save');
       setRailMode('search');
       await sleep(40);
@@ -2223,15 +2382,14 @@ async function runUiInteractionSmoke() {
       document.querySelector('#scanRuleScope').dispatchEvent(new Event('change', { bubbles: true }));
       document.querySelector('#scanRuleRanges').value = '2';
       document.querySelector('#scanRuleRanges').dispatchEvent(new Event('input', { bubbles: true }));
-      const originalConfirm = window.confirm;
-      window.confirm = () => false;
+      window.__scrutarioSmokeDialogResult = 'cancel';
       document.querySelector('#applyScanRuleProfileButton').click();
-      await sleep(80);
+      await sleep(520);
       assert(getActiveScanProfile().applied === false, 'conflict cancel still applied profile');
-      window.confirm = () => true;
+      window.__scrutarioSmokeDialogResult = 'ok';
       document.querySelector('#applyScanRuleProfileButton').click();
-      await sleep(120);
-      window.confirm = originalConfirm;
+      await sleep(520);
+      delete window.__scrutarioSmokeDialogResult;
       assert(getActiveScanProfile().applied !== false, 'conflict overwrite did not apply profile');
 
       document.querySelector('#scanRulesDialog')?.close();
@@ -2407,6 +2565,14 @@ async function runUiInteractionSmoke() {
         const assert = (condition, message) => {
           if (!condition) throw new Error(message);
         };
+        const appRegion = (selector) => {
+          const element = document.querySelector(selector);
+          assert(element, 'missing training drag audit target: ' + selector);
+          const style = getComputedStyle(element);
+          return style.getPropertyValue('-webkit-app-region') || style.webkitAppRegion || '';
+        };
+        assert(appRegion('.app-header') === 'drag', 'training header is not a window drag region');
+        assert(appRegion('.header-actions button') === 'no-drag', 'training header controls should not drag the window');
         const imageDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lZl2qQAAAABJRU5ErkJggg==';
         const dataset = await window.scrutario.training.datasets.create('training-image-menu-test');
         await window.scrutario.training.samples.upsert({
@@ -2448,6 +2614,278 @@ async function runUiInteractionSmoke() {
   }
 
   return result;
+}
+
+async function runMainWindowChromeSmoke() {
+  const before = mainWindow.getContentBounds();
+  await mainWindow.webContents.executeJavaScript(`
+    (async () => {
+      const strip = document.querySelector('#windowDragStrip');
+      if (!strip) throw new Error('missing top drag strip');
+      const rect = strip.getBoundingClientRect();
+      const x = Math.max(8, Math.min(rect.left + 180, rect.right - 12));
+      const y = Math.max(rect.top + 6, Math.min(rect.top + 14, rect.bottom - 6));
+      const eventInit = (type, screenX, screenY, buttons) => ({
+        bubbles: true,
+        cancelable: true,
+        pointerId: 91,
+        pointerType: 'mouse',
+        button: 0,
+        buttons,
+        clientX: x,
+        clientY: y,
+        screenX,
+        screenY
+      });
+      strip.dispatchEvent(new PointerEvent('pointerdown', eventInit('pointerdown', 900, 500, 1)));
+      window.dispatchEvent(new PointerEvent('pointermove', eventInit('pointermove', 928, 516, 1)));
+      window.dispatchEvent(new PointerEvent('pointerup', eventInit('pointerup', 928, 516, 0)));
+      await new Promise((resolve) => setTimeout(resolve, 180));
+      const themeButton = document.querySelector('#themeToggleButton');
+      if (!themeButton) throw new Error('missing theme toggle button');
+      const themeRect = themeButton.getBoundingClientRect();
+      if (themeRect.bottom > window.innerHeight - 2 || themeRect.top < 2) {
+        throw new Error('theme toggle is clipped outside the visible window: ' + JSON.stringify({
+          top: Math.round(themeRect.top),
+          bottom: Math.round(themeRect.bottom),
+          height: window.innerHeight
+        }));
+      }
+      return {
+        stripRect: {
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          top: Math.round(rect.top),
+          bottom: Math.round(rect.bottom)
+        },
+        themeRect: {
+          top: Math.round(themeRect.top),
+          bottom: Math.round(themeRect.bottom)
+        }
+      };
+    })();
+  `, true);
+  await new Promise((resolve) => setTimeout(resolve, 140));
+  const after = mainWindow.getContentBounds();
+  const moved = Math.abs(after.x - before.x) >= 8 || Math.abs(after.y - before.y) >= 8;
+  mainWindow.setContentBounds(before, false);
+  if (!moved) {
+    throw new Error(`top window strip drag did not move the main window: ${JSON.stringify({ before, after })}`);
+  }
+  const attemptedFullscreenDrag = await mainWindow.webContents.executeJavaScript(`
+    (async () => {
+      if (!state.currentDocument) return false;
+      const strip = document.querySelector('#windowDragStrip');
+      if (!strip) throw new Error('missing fullscreen drag strip');
+      await enterReaderFullscreen();
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      if (!document.body.classList.contains('reader-fullscreen')) throw new Error('reader fullscreen class missing before drag');
+      const rect = strip.getBoundingClientRect();
+      const x = Math.max(8, Math.min(rect.left + 180, rect.right - 12));
+      const y = Math.max(rect.top + 6, Math.min(rect.top + 14, rect.bottom - 6));
+      const eventInit = (screenX, screenY, buttons) => ({
+        bubbles: true,
+        cancelable: true,
+        pointerId: 92,
+        pointerType: 'mouse',
+        button: 0,
+        buttons,
+        clientX: x,
+        clientY: y,
+        screenX,
+        screenY
+      });
+      strip.dispatchEvent(new PointerEvent('pointerdown', eventInit(900, 500, 1)));
+      window.dispatchEvent(new PointerEvent('pointermove', eventInit(930, 520, 1)));
+      window.dispatchEvent(new PointerEvent('pointerup', eventInit(930, 520, 0)));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      await exitReaderFullscreen();
+      return true;
+    })();
+  `, true);
+  await new Promise((resolve) => setTimeout(resolve, 140));
+  const fullscreenDragAfter = mainWindow.getContentBounds();
+  const fullscreenMoved = Math.abs(fullscreenDragAfter.x - before.x) >= 8 || Math.abs(fullscreenDragAfter.y - before.y) >= 8;
+  mainWindow.setContentBounds(before, false);
+  if (attemptedFullscreenDrag && !fullscreenMoved) {
+    throw new Error(`fullscreen drag strip did not move the main window: ${JSON.stringify({ before, fullscreenDragAfter })}`);
+  }
+  return {
+    ok: true,
+    before: { x: before.x, y: before.y },
+    after: { x: after.x, y: after.y },
+    fullscreenAfter: { x: fullscreenDragAfter.x, y: fullscreenDragAfter.y }
+  };
+}
+
+async function runDetachedImportWizardSmoke() {
+  await mainWindow.webContents.executeJavaScript(`
+    window.__scrutarioImportWizardSmokePromise = window.scrutario.importWizard.show({
+      files: ['D:/scrutario-smoke/import-sample.pdf'],
+      metadata: { title: 'import sample' },
+      autoOcr: true
+    });
+    true;
+  `, true);
+  let wizardWindow = null;
+  for (let index = 0; index < 24; index += 1) {
+    wizardWindow = BrowserWindow.getAllWindows()
+      .find((win) => {
+        const id = safeWindowWebContentsId(win);
+        return id !== null && win !== mainWindow && win !== trainingWindow && importWizardSessions.has(id);
+      });
+    if (wizardWindow && wizardWindow.isVisible()) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (!wizardWindow || wizardWindow.isDestroyed()) {
+    throw new Error('detached import wizard window was not created');
+  }
+  const bounds = wizardWindow.getBounds();
+  const display = screen.getDisplayMatching(bounds);
+  const workArea = display.workArea || display.bounds;
+  if (
+    bounds.x < workArea.x
+    || bounds.y < workArea.y
+    || bounds.x + bounds.width > workArea.x + workArea.width
+    || bounds.y + bounds.height > workArea.y + workArea.height
+  ) {
+    throw new Error(`detached import wizard is not inside the visible screen: ${JSON.stringify({ bounds, workArea })}`);
+  }
+  const legacyOpen = await mainWindow.webContents.executeJavaScript('Boolean(document.querySelector("#importDialog")?.open)', true);
+  if (legacyOpen) throw new Error('legacy in-page import dialog opened instead of detached import wizard');
+  const wizardId = safeWindowWebContentsId(wizardWindow);
+  const settle = wizardId === null ? null : importWizardSessions.get(wizardId);
+  if (typeof settle !== 'function') throw new Error('detached import wizard session was not registered');
+  settle({ id: 'cancel' });
+  const result = await Promise.race([
+    mainWindow.webContents.executeJavaScript('window.__scrutarioImportWizardSmokePromise', true),
+    new Promise((_resolve, reject) => setTimeout(() => reject(new Error('detached import wizard response timed out')), 2500))
+  ]);
+  if (result?.id !== 'cancel') throw new Error(`detached import wizard returned wrong result: ${JSON.stringify(result)}`);
+  return {
+    ok: true,
+    bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }
+  };
+}
+
+async function runDetachedImportFlowSmoke() {
+  const importFlowFile = process.env.SCRUTARIO_SMOKE_IMPORT_FLOW_FILE || 'D:/scrutario-smoke/import-flow-sample.pdf';
+  console.log('[smoke-ui] detached import flow start');
+  await mainWindow.webContents.executeJavaScript(`
+    window.__scrutarioImportFlowSmokePromise = window.scrutario.importFlow.show({
+      files: [${JSON.stringify(importFlowFile)}],
+      metadata: { title: 'import flow sample' },
+      autoOcr: true
+    });
+    true;
+  `, true);
+  let flowWindow = null;
+  for (let index = 0; index < 30; index += 1) {
+    flowWindow = BrowserWindow.getAllWindows()
+      .find((win) => {
+        const id = safeWindowWebContentsId(win);
+        return id !== null && win !== mainWindow && win !== trainingWindow && importFlowSessions.has(id);
+      });
+    if (flowWindow && flowWindow.isVisible()) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (!flowWindow || flowWindow.isDestroyed()) {
+    throw new Error('detached import flow window was not created');
+  }
+  const bounds = flowWindow.getBounds();
+  const display = screen.getDisplayMatching(bounds);
+  const workArea = display.workArea || display.bounds;
+  if (
+    bounds.x < workArea.x
+    || bounds.y < workArea.y
+    || bounds.x + bounds.width > workArea.x + workArea.width
+    || bounds.y + bounds.height > workArea.y + workArea.height
+  ) {
+    throw new Error(`detached import flow is not inside the visible screen: ${JSON.stringify({ bounds, workArea })}`);
+  }
+  const mainLegacyOpen = await mainWindow.webContents.executeJavaScript(`
+    Boolean(document.querySelector("#importDialog")?.open)
+      || Boolean(document.querySelector("#scanRulesDialog")?.open)
+      || Boolean(document.querySelector("#ocrProfileDialog")?.open)
+  `, true);
+  if (mainLegacyOpen) throw new Error('import flow leaked wizard steps back into the main window');
+  let childIsFlow = false;
+  for (let index = 0; index < 30; index += 1) {
+    childIsFlow = await flowWindow.webContents.executeJavaScript(`
+      Boolean(document.body.classList.contains('import-flow-child'))
+        && Boolean(document.querySelector('#importDialog')?.open)
+    `, true);
+    if (childIsFlow) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (!childIsFlow) throw new Error('detached import flow did not host the import step in the child window');
+  console.log('[smoke-ui] detached import flow metadata step ready');
+  const scanRulesOpen = await flowWindow.webContents.executeJavaScript(`
+    (async () => {
+      document.querySelector('#importDialog')?.close();
+      if (!state.currentDocument && Array.isArray(state.documents) && state.documents[0]?.id) {
+        await selectDocument(state.documents[0].id, 1, 'reader');
+      }
+      state.pendingImportDocumentIds = state.currentDocument?.id ? [state.currentDocument.id] : [];
+      openScanRulesDialog({
+        initialRules: typeof smartDefaultScanRules === 'function' ? smartDefaultScanRules() : { enabled: true },
+        afterSave: 'ocr'
+      });
+      for (let index = 0; index < 80; index += 1) {
+        if (document.querySelector('#scanRulesDialog')?.open) return true;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return false;
+    })();
+  `, true);
+  if (!scanRulesOpen) throw new Error('detached import flow did not continue to the scan-rules step');
+  console.log('[smoke-ui] detached import flow scan rules ready');
+  const mainAfterRulesOpen = await mainWindow.webContents.executeJavaScript(`
+    Boolean(document.querySelector("#importDialog")?.open)
+      || Boolean(document.querySelector("#scanRulesDialog")?.open)
+      || Boolean(document.querySelector("#ocrProfileDialog")?.open)
+  `, true);
+  if (mainAfterRulesOpen) throw new Error('scan-rules step leaked back into the main window');
+  const profileOpen = await flowWindow.webContents.executeJavaScript(`
+    (async () => {
+      document.querySelector('#scanRulesDialog')?.close();
+      if (!state.currentDocument && Array.isArray(state.documents) && state.documents[0]?.id) {
+        await selectDocument(state.documents[0].id, 1, 'reader');
+      }
+      const documentId = state.currentDocument?.id || state.pendingImportDocumentIds?.[0] || 0;
+      await openOcrProfileDialog({ documentIds: documentId ? [documentId] : [] });
+      for (let index = 0; index < 80; index += 1) {
+        if (document.querySelector('#ocrProfileDialog')?.open) return true;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return false;
+    })();
+  `, true);
+  if (!profileOpen) throw new Error('detached import flow did not continue to the OCR profile step');
+  console.log('[smoke-ui] detached import flow profile ready');
+  const mainAfterProfileOpen = await mainWindow.webContents.executeJavaScript(`
+    Boolean(document.querySelector("#importDialog")?.open)
+      || Boolean(document.querySelector("#scanRulesDialog")?.open)
+      || Boolean(document.querySelector("#ocrProfileDialog")?.open)
+  `, true);
+  if (mainAfterProfileOpen) throw new Error('OCR profile step leaked back into the main window');
+  const flowId = safeWindowWebContentsId(flowWindow);
+  const settle = flowId === null ? null : importFlowSessions.get(flowId);
+  if (typeof settle !== 'function') throw new Error('detached import flow session was not registered');
+  settle({ id: 'cancel' });
+  if (!flowWindow.isDestroyed()) flowWindow.close();
+  const result = await Promise.race([
+    mainWindow.webContents.executeJavaScript('window.__scrutarioImportFlowSmokePromise', true),
+    new Promise((_resolve, reject) => setTimeout(() => reject(new Error('detached import flow response timed out')), 2500))
+  ]);
+  if (result?.id !== 'cancel') throw new Error(`detached import flow returned wrong result: ${JSON.stringify(result)}`);
+  console.log('[smoke-ui] detached import flow done');
+  return {
+    ok: true,
+    bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
+    scanRulesOpen,
+    profileOpen
+  };
 }
 
 async function runNativeRuleMouseSmoke() {
@@ -2676,8 +3114,27 @@ function applyNativeTheme(theme = 'light') {
     if (!win || win.isDestroyed()) continue;
     win.setBackgroundColor(dark ? '#0b111c' : '#f4f5f7');
     if (typeof win.setTitleBarOverlay === 'function') {
-      win.setTitleBarOverlay(overlay);
+      try {
+        win.setTitleBarOverlay(overlay);
+      } catch {
+        // Frameless windows do not enable Electron's titlebar overlay.
+      }
     }
+  }
+}
+
+function normalizeWindowFrameBounds(win) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    const bounds = win.getContentBounds();
+    win.setContentBounds({
+      x: Math.round(bounds.x),
+      y: Math.round(bounds.y),
+      width: Math.round(bounds.width),
+      height: Math.round(bounds.height)
+    }, false);
+  } catch {
+    // Best-effort guard against Windows non-client frame rounding.
   }
 }
 
@@ -2691,6 +3148,7 @@ function createWindow(options: LooseObject = {}) {
     title: 'Scrutario',
     icon: resolveAppIconPath(),
     titleBarStyle: 'hidden',
+    thickFrame: true,
     titleBarOverlay: {
       color: '#f4f7fb',
       symbolColor: '#0e1726',
@@ -2706,7 +3164,11 @@ function createWindow(options: LooseObject = {}) {
 
   mainWindow.once('ready-to-show', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    if (!options.deferLoad && (!isSmokeRun || isScreenshotSmoke)) mainWindow.show();
+    normalizeWindowFrameBounds(mainWindow);
+    if (!isSmokeRun || shouldShowSmokeWindow) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
   });
 
   if (options.deferLoad) {
@@ -2719,7 +3181,7 @@ function createWindow(options: LooseObject = {}) {
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.off('did-finish-load', onFinish);
           mainWindow.webContents.off('did-fail-load', onFail);
-          if (!isSmokeRun || isScreenshotSmoke) {
+          if (!isSmokeRun || shouldShowSmokeWindow) {
             mainWindow.show();
             mainWindow.focus();
           }
@@ -2755,6 +3217,12 @@ function createWindow(options: LooseObject = {}) {
         if (process.env.SCRUTARIO_SMOKE_UI_INTERACTIONS === '1') {
           smokeStep = 'uiInteractions';
           payload.uiInteractions = await runUiInteractionSmoke();
+          smokeStep = 'windowChrome';
+          payload.windowChrome = await runMainWindowChromeSmoke();
+          smokeStep = 'detachedImportWizard';
+          payload.detachedImportWizard = await runDetachedImportWizardSmoke();
+          smokeStep = 'detachedImportFlow';
+          payload.detachedImportFlow = await runDetachedImportFlowSmoke();
           smokeStep = 'nativeRuleMouse';
           payload.nativeRuleMouse = await runNativeRuleMouseSmoke();
         }
@@ -2818,7 +3286,7 @@ function waitForStartupWindowPaint(timeoutMs = 1200) {
     })
   ]);
   return startupLoaded.then(() => new Promise<void>((resolve) => {
-    if (mainWindow && !mainWindow.isDestroyed() && (!isSmokeRun || isScreenshotSmoke)) {
+    if (mainWindow && !mainWindow.isDestroyed() && (!isSmokeRun || shouldShowSmokeWindow)) {
       if (!mainWindow.isVisible()) mainWindow.show();
       if (mainWindow.isVisible()) mainWindow.focus();
     }
@@ -2859,6 +3327,7 @@ function openTrainingWindow() {
   trainingWindow.loadFile(path.join(__dirname, '..', 'renderer', 'training-window.html'));
   trainingWindow.once('ready-to-show', () => {
     if (!trainingWindow || trainingWindow.isDestroyed()) return;
+    normalizeWindowFrameBounds(trainingWindow);
     trainingWindow.show();
     trainingWindow.focus();
   });
@@ -2870,6 +3339,501 @@ function openTrainingWindow() {
 
 function dialogParentWindow(event) {
   return BrowserWindow.fromWebContents(event?.sender) || mainWindow;
+}
+
+const appDialogSessions = new Map();
+const importWizardSessions = new Map();
+const importFlowSessions = new Map();
+const importFlowPayloads = new Map();
+
+function safeWindowWebContents(win) {
+  try {
+    if (!win || win.isDestroyed()) return null;
+    const contents = win.webContents;
+    if (!contents || contents.isDestroyed?.()) return null;
+    return contents;
+  } catch {
+    return null;
+  }
+}
+
+function safeWindowWebContentsId(win) {
+  return safeWindowWebContents(win)?.id ?? null;
+}
+
+function closeWindowSafely(win) {
+  try {
+    if (win && !win.isDestroyed()) win.close();
+  } catch {
+    // The native window can already be gone during app shutdown or smoke cleanup.
+  }
+}
+
+function normalizeDialogButtons(buttons = []) {
+  const normalized = Array.isArray(buttons) ? buttons : [];
+  const usable = normalized
+    .map((button, index) => ({
+      id: String(button?.id || (index === 0 ? 'ok' : `button-${index}`)),
+      label: String(button?.label || (index === 0 ? '确定' : '取消')),
+      role: String(button?.role || (index === 0 ? 'primary' : 'secondary'))
+    }))
+    .filter((button) => button.label.trim());
+  return usable.length ? usable : [
+    { id: 'cancel', label: '取消', role: 'secondary' },
+    { id: 'ok', label: '确定', role: 'primary' }
+  ];
+}
+
+function appDialogUrl(options: LooseObject = {}) {
+  const buttons = normalizeDialogButtons(options.buttons);
+  const buttonMarkup = buttons.map((button) => (
+    `<button type="button" data-id="${escapeHtml(button.id)}" class="${button.role === 'primary' ? 'primary' : button.role === 'danger' ? 'danger' : ''}">${escapeHtml(button.label)}</button>`
+  )).join('');
+  const title = escapeHtml(options.title || '提示');
+  const message = escapeHtml(options.message || '').replace(/\n/g, '<br>');
+  const detail = escapeHtml(options.detail || '').replace(/\n/g, '<br>');
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+    <title>${title}</title>
+    <style>
+      :root{color-scheme:light dark}
+      *{box-sizing:border-box}
+      html,body{width:100%;height:100%;margin:0;overflow:hidden}
+      body{font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f4f7fb;color:#0f172a}
+      main{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:22px}
+      header{min-width:0}
+      h1{margin:0;font-size:21px;line-height:1.35;font-weight:800;letter-spacing:0}
+      .message{min-width:0;overflow:auto;padding:16px;border:1px solid #dbe5f1;border-radius:8px;background:#fff;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+      .message p{margin:0;color:#334155;font-size:15px;line-height:1.8;overflow-wrap:anywhere;word-break:break-word}
+      .detail{margin-top:10px;color:#64748b;font-size:13px}
+      footer{display:flex;justify-content:flex-end;gap:10px}
+      button{min-width:86px;height:38px;padding:0 16px;border:1px solid #cbd7e6;border-radius:6px;background:#fff;color:#172033;font:inherit;font-weight:700;cursor:pointer}
+      button:hover{background:#f1f5f9}
+      button.primary{border-color:#1d6fce;background:#1d6fce;color:#fff}
+      button.primary:hover{background:#185eb0}
+      button.danger{border-color:#ef4444;background:#fff5f5;color:#b91c1c}
+      button.danger:hover{background:#fee2e2}
+      @media (prefers-color-scheme:dark){
+        body{background:#111827;color:#e5edf7}
+        .message{border-color:#263449;background:#172033;box-shadow:none}
+        .message p{color:#d6e0ee}
+        .detail{color:#91a2ba}
+        button{border-color:#33445c;background:#172033;color:#e5edf7}
+        button:hover{background:#1f2b3d}
+      }
+    </style></head><body>
+    <main>
+      <header><h1>${title}</h1></header>
+      <section class="message"><p>${message || '请确认操作'}</p>${detail ? `<p class="detail">${detail}</p>` : ''}</section>
+      <footer>${buttonMarkup}</footer>
+    </main>
+    <script>
+      const respond = (id) => window.scrutario?.dialogs?.respond?.({ id });
+      document.querySelectorAll('button[data-id]').forEach((button) => button.addEventListener('click', () => respond(button.dataset.id)));
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') respond(${JSON.stringify(String(options.cancelId || buttons[0]?.id || 'cancel'))});
+        if (event.key === 'Enter') respond(${JSON.stringify(String(options.defaultId || buttons.find((button) => button.role === 'primary')?.id || buttons[buttons.length - 1]?.id || 'ok'))});
+      });
+    </script></body></html>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+function centerWindowOnCurrentScreen(win, width, height) {
+  const cursor = screen.getCursorScreenPoint();
+  const display = screen.getDisplayNearestPoint(cursor) || screen.getPrimaryDisplay();
+  const bounds = display.workArea || display.bounds;
+  win.setBounds({
+    width,
+    height,
+    x: Math.round(bounds.x + Math.max(0, (bounds.width - width) / 2)),
+    y: Math.round(bounds.y + Math.max(0, (bounds.height - height) / 2))
+  }, false);
+}
+
+async function showAppDialog(event, options: LooseObject = {}) {
+  const buttons = normalizeDialogButtons(options.buttons);
+  const width = Math.max(420, Math.min(720, Number(options.width || 540)));
+  const height = Math.max(230, Math.min(520, Number(options.height || 300)));
+  return new Promise((resolve) => {
+    const win = new BrowserWindow({
+      width,
+      height,
+      minWidth: 380,
+      minHeight: 220,
+      resizable: true,
+      minimizable: false,
+      maximizable: false,
+      show: false,
+      title: String(options.title || 'Scrutario'),
+      icon: resolveAppIconPath(),
+      backgroundColor: '#f4f7fb',
+      webPreferences: {
+        preload: path.join(__dirname, '..', 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    });
+    const childWebContents = safeWindowWebContents(win);
+    if (!childWebContents) {
+      closeWindowSafely(win);
+      resolve({ id: options.cancelId || buttons[0]?.id || 'cancel' });
+      return;
+    }
+    const webContentsId = childWebContents.id;
+    let settled = false;
+    let revealed = false;
+    const reveal = () => {
+      if (revealed || win.isDestroyed()) return;
+      revealed = true;
+      centerWindowOnCurrentScreen(win, width, height);
+      win.show();
+      win.focus();
+    };
+    const settle = (id) => {
+      if (settled) return;
+      settled = true;
+      appDialogSessions.delete(webContentsId);
+      closeWindowSafely(win);
+      resolve({ id: id || options.cancelId || buttons[0]?.id || 'cancel' });
+    };
+    appDialogSessions.set(webContentsId, settle);
+    if (isSmokeRun && options.smokeAutoResolveId) {
+      setTimeout(() => settle(options.smokeAutoResolveId), 250).unref?.();
+    }
+    win.once('ready-to-show', reveal);
+    childWebContents.once('did-finish-load', () => setTimeout(reveal, 30));
+    setTimeout(reveal, 800).unref?.();
+    win.once('closed', () => settle(options.cancelId || buttons[0]?.id || 'cancel'));
+    win.loadURL(appDialogUrl({ ...options, buttons })).catch(() => settle(options.cancelId || buttons[0]?.id || 'cancel'));
+  });
+}
+
+function normalizeImportWizardPayload(payload: LooseObject = {}) {
+  const metadata = payload.metadata && typeof payload.metadata === 'object' ? payload.metadata : {};
+  return {
+    id: String(payload.id || 'cancel'),
+    autoOcr: payload.autoOcr !== false,
+    metadata: {
+      title: String(metadata.title || '').trim(),
+      author: String(metadata.author || '').trim(),
+      dynasty: String(metadata.dynasty || '').trim(),
+      version: String(metadata.version || '').trim(),
+      tags: String(metadata.tags || '').trim(),
+      remarks: String(metadata.remarks || '').trim()
+    }
+  };
+}
+
+function importWizardUrl(options: LooseObject = {}) {
+  const files = Array.isArray(options.files) ? options.files.map((file) => String(file || '')).filter(Boolean) : [];
+  const metadata = options.metadata && typeof options.metadata === 'object' ? options.metadata : {};
+  const titleValue = escapeHtml(metadata.title || '');
+  const autoOcr = options.autoOcr !== false;
+  const summary = files.length === 1
+    ? `已选择：${files[0]}`
+    : `已选择 ${files.length} 个文件，导入时会自动跳过重复资料`;
+  const fileList = files.slice(0, 8).map((file) => `<li>${escapeHtml(file)}</li>`).join('');
+  const moreFiles = files.length > 8 ? `<li>还有 ${files.length - 8} 个文件</li>` : '';
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+    <title>Scrutario 导入资料</title>
+    <style>
+      *{box-sizing:border-box}
+      html,body{width:100%;height:100%;margin:0;overflow:hidden}
+      body{font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f4f7fb;color:#0f172a}
+      main{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:14px;padding:20px}
+      header{display:grid;gap:6px}
+      h1{margin:0;font-size:24px;line-height:1.25;font-weight:900}
+      p{margin:0;color:#64748b;line-height:1.6}
+      .summary{min-height:44px;border:1px solid #d8e2ef;border-radius:8px;background:#fff;padding:12px 14px;color:#334155;font-weight:700;line-height:1.5;overflow-wrap:anywhere;word-break:break-word}
+      .content{min-height:0;overflow:auto;border:1px solid #d8e2ef;border-radius:8px;background:#fff;padding:14px;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+      ul{margin:8px 0 14px;padding-left:18px;color:#64748b;font-size:12px;line-height:1.55;word-break:break-all}
+      form{display:grid;gap:12px}
+      label{display:grid;gap:6px;color:#1e293b;font-weight:800}
+      input,textarea{width:100%;border:1px solid #cbd7e6;border-radius:6px;background:#fff;color:#0f172a;font:inherit;padding:10px 11px}
+      textarea{resize:vertical;min-height:72px}
+      .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      .check{display:flex;align-items:center;gap:8px;font-weight:800}
+      .check input{width:16px;height:16px}
+      footer{display:flex;justify-content:flex-end;gap:10px}
+      button{min-width:90px;height:40px;padding:0 16px;border:1px solid #cbd7e6;border-radius:6px;background:#fff;color:#172033;font:inherit;font-weight:800;cursor:pointer}
+      button:hover{background:#f1f5f9}
+      button.primary{border-color:#1d6fce;background:#1d6fce;color:#fff}
+      button.primary:hover{background:#185eb0}
+      @media (prefers-color-scheme:dark){
+        body{background:#0b111c;color:#e8eef7}
+        p,ul{color:#91a2b8}
+        .summary,.content,input,textarea,button{border-color:#263548;background:#121c2a;color:#e8eef7}
+        label{color:#e8eef7}
+        button:hover{background:#172231}
+        button.primary{background:#5aa2ff;color:#06101f}
+      }
+    </style></head><body>
+    <main>
+      <header>
+        <h1>导入资料</h1>
+        <p>填写资料信息后进入扫描规则，只有最后确认 OCR 方案才会开始识别</p>
+      </header>
+      <section class="summary">${escapeHtml(summary)}</section>
+      <section class="content">
+        <ul>${fileList}${moreFiles}</ul>
+        <form id="form">
+          <label>书名<input id="title" autocomplete="off" value="${titleValue}"></label>
+          <div class="grid">
+            <label>作者<input id="author" autocomplete="off" value="${escapeHtml(metadata.author || '')}"></label>
+            <label>朝代<input id="dynasty" autocomplete="off" value="${escapeHtml(metadata.dynasty || '')}"></label>
+          </div>
+          <div class="grid">
+            <label>版本<input id="version" autocomplete="off" value="${escapeHtml(metadata.version || '')}"></label>
+            <label>标签<input id="tags" autocomplete="off" value="${escapeHtml(metadata.tags || '')}"></label>
+          </div>
+          <label>备注<textarea id="remarks">${escapeHtml(metadata.remarks || '')}</textarea></label>
+          <label class="check"><input id="autoOcr" type="checkbox"${autoOcr ? ' checked' : ''}>导入后继续配置 OCR</label>
+        </form>
+      </section>
+      <footer>
+        <button id="cancel" type="button">关闭</button>
+        <button id="next" type="button" class="primary">下一步</button>
+      </footer>
+    </main>
+    <script>
+      const value = (id) => document.getElementById(id).value || '';
+      const respond = (payload) => window.scrutario?.importWizard?.respond?.(payload);
+      const submit = () => respond({
+        id: 'next',
+        autoOcr: document.getElementById('autoOcr').checked,
+        metadata: {
+          title: value('title'),
+          author: value('author'),
+          dynasty: value('dynasty'),
+          version: value('version'),
+          tags: value('tags'),
+          remarks: value('remarks')
+        }
+      });
+      document.getElementById('cancel').addEventListener('click', () => respond({ id: 'cancel' }));
+      document.getElementById('next').addEventListener('click', submit);
+      document.getElementById('form').addEventListener('submit', (event) => { event.preventDefault(); submit(); });
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') respond({ id: 'cancel' });
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) submit();
+      });
+      requestAnimationFrame(() => document.getElementById('title')?.focus());
+    </script></body></html>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+async function showImportWizardWindow(event, options: LooseObject = {}) {
+  const width = Math.max(560, Math.min(760, Number(options.width || 640)));
+  const height = Math.max(560, Math.min(760, Number(options.height || 680)));
+  return new Promise((resolve) => {
+    const win = new BrowserWindow({
+      width,
+      height,
+      minWidth: 520,
+      minHeight: 520,
+      resizable: true,
+      minimizable: true,
+      maximizable: false,
+      show: false,
+      title: 'Scrutario - 导入资料',
+      icon: resolveAppIconPath(),
+      backgroundColor: '#f4f7fb',
+      webPreferences: {
+        preload: path.join(__dirname, '..', 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    });
+    const childWebContents = safeWindowWebContents(win);
+    if (!childWebContents) {
+      closeWindowSafely(win);
+      resolve(normalizeImportWizardPayload({ id: 'cancel' }));
+      return;
+    }
+    const webContentsId = childWebContents.id;
+    let settled = false;
+    let revealed = false;
+    const reveal = () => {
+      if (revealed || win.isDestroyed()) return;
+      revealed = true;
+      centerWindowOnCurrentScreen(win, width, height);
+      win.show();
+      win.focus();
+    };
+    const settle = (payload: LooseObject = {}) => {
+      if (settled) return;
+      settled = true;
+      importWizardSessions.delete(webContentsId);
+      closeWindowSafely(win);
+      resolve(normalizeImportWizardPayload(payload));
+    };
+    importWizardSessions.set(webContentsId, settle);
+    if (isSmokeRun && options.smokeAutoResolve) {
+      setTimeout(() => settle(options.smokeAutoResolve), 250).unref?.();
+    }
+    win.once('ready-to-show', reveal);
+    childWebContents.once('did-finish-load', () => setTimeout(reveal, 30));
+    setTimeout(reveal, 800).unref?.();
+    win.once('closed', () => settle({ id: 'cancel' }));
+    win.loadURL(importWizardUrl(options)).catch(() => settle({ id: 'cancel' }));
+  });
+}
+
+function normalizeImportFlowPayload(options: LooseObject = {}) {
+  const files = Array.isArray(options.files)
+    ? options.files.map((file) => String(file || '')).filter(Boolean)
+    : [];
+  const metadata = options.metadata && typeof options.metadata === 'object' ? options.metadata : {};
+  return {
+    files,
+    autoOcr: options.autoOcr !== false,
+    metadata: {
+      title: String(metadata.title || '').trim(),
+      author: String(metadata.author || '').trim(),
+      dynasty: String(metadata.dynasty || '').trim(),
+      version: String(metadata.version || '').trim(),
+      tags: String(metadata.tags || '').trim(),
+      remarks: String(metadata.remarks || '').trim()
+    }
+  };
+}
+
+function normalizeImportFlowResult(payload: LooseObject = {}) {
+  return {
+    id: String(payload.id || 'cancel'),
+    documentIds: Array.isArray(payload.documentIds) ? payload.documentIds.map(Number).filter(Boolean) : [],
+    selectedDocumentId: Number(payload.selectedDocumentId || 0) || 0
+  };
+}
+
+async function showImportFlowWindow(event, options: LooseObject = {}) {
+  const width = Math.max(980, Math.min(1360, Number(options.width || 1180)));
+  const height = Math.max(680, Math.min(920, Number(options.height || 780)));
+  return new Promise((resolve) => {
+    const win = new BrowserWindow({
+      width,
+      height,
+      minWidth: 960,
+      minHeight: 640,
+      resizable: true,
+      minimizable: true,
+      maximizable: true,
+      show: false,
+      title: 'Scrutario - OCR 配置',
+      icon: resolveAppIconPath(),
+      backgroundColor: '#f4f7fb',
+      webPreferences: {
+        preload: path.join(__dirname, '..', 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    });
+    const childWebContents = safeWindowWebContents(win);
+    if (!childWebContents) {
+      closeWindowSafely(win);
+      resolve(normalizeImportFlowResult({ id: 'cancel' }));
+      return;
+    }
+    const webContentsId = childWebContents.id;
+    let settled = false;
+    let revealed = false;
+    const reveal = () => {
+      if (revealed || win.isDestroyed()) return;
+      revealed = true;
+      centerWindowOnCurrentScreen(win, width, height);
+      win.show();
+      win.focus();
+    };
+    const settle = (payload: LooseObject = {}) => {
+      if (settled) return;
+      settled = true;
+      importFlowSessions.delete(webContentsId);
+      importFlowPayloads.delete(webContentsId);
+      closeWindowSafely(win);
+      resolve(normalizeImportFlowResult(payload));
+    };
+    importFlowSessions.set(webContentsId, settle);
+    importFlowPayloads.set(webContentsId, normalizeImportFlowPayload(options));
+    if (isSmokeRun && options.smokeAutoResolve) {
+      setTimeout(() => settle(options.smokeAutoResolve), 250).unref?.();
+    }
+    win.once('ready-to-show', reveal);
+    childWebContents.once('did-finish-load', () => setTimeout(reveal, 30));
+    setTimeout(reveal, 800).unref?.();
+    win.once('closed', () => settle({ id: 'cancel' }));
+    win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), {
+      query: { importFlow: '1' }
+    }).catch(() => settle({ id: 'cancel' }));
+  });
+}
+
+function dragPoint(payload: LooseObject = {}) {
+  const screenX = Number(payload.screenX);
+  const screenY = Number(payload.screenY);
+  if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) return null;
+  return { screenX, screenY };
+}
+
+function draggableWindowFromEvent(event) {
+  const win = BrowserWindow.fromWebContents(event?.sender);
+  if (!win || win.isDestroyed()) return null;
+  if (win !== mainWindow && win !== trainingWindow) return null;
+  return win;
+}
+
+function beginWindowDrag(event, payload: LooseObject = {}) {
+  const win = draggableWindowFromEvent(event);
+  const point = dragPoint(payload);
+  if (!win || !point) return;
+  if (win.isFullScreen()) win.setFullScreen(false);
+  if (win.isMaximized()) win.unmaximize();
+  const [startX, startY] = win.getPosition();
+  const [startWidth, startHeight] = win.getSize();
+  const [startContentWidth, startContentHeight] = win.getContentSize();
+  const startContentBounds = win.getContentBounds();
+  windowDragSessions.set(event.sender.id, {
+    windowId: win.id,
+    startX,
+    startY,
+    startWidth,
+    startHeight,
+    startContentWidth,
+    startContentHeight,
+    startContentBounds,
+    startMouseX: point.screenX,
+    startMouseY: point.screenY,
+    lastMoveAt: 0
+  });
+}
+
+function moveWindowDrag(event, payload: LooseObject = {}) {
+  const win = draggableWindowFromEvent(event);
+  const point = dragPoint(payload);
+  const session = windowDragSessions.get(event.sender.id);
+  if (!win || !point || !session || session.windowId !== win.id) return;
+  const now = Date.now();
+  if (now - Number(session.lastMoveAt || 0) < 8) return;
+  session.lastMoveAt = now;
+  win.setBounds({
+    x: Math.round(session.startX + point.screenX - session.startMouseX),
+    y: Math.round(session.startY + point.screenY - session.startMouseY),
+    width: Math.round(session.startWidth),
+    height: Math.round(session.startHeight)
+  }, false);
+}
+
+function endWindowDrag(event) {
+  const session = windowDragSessions.get(event.sender.id);
+  const win = BrowserWindow.fromWebContents(event?.sender);
+  if (session && win && !win.isDestroyed() && session.windowId === win.id) {
+    const [x, y] = win.getPosition();
+    win.setBounds({
+      x: Math.round(x),
+      y: Math.round(y),
+      width: Math.round(session.startWidth),
+      height: Math.round(session.startHeight)
+    }, false);
+  }
+  windowDragSessions.delete(event.sender.id);
 }
 
 async function initialize() {
@@ -3130,7 +4094,7 @@ function successfulOcrPageCount(documentId) {
       AND (
         LENGTH(TRIM(COALESCE(ocr_text, ''))) > 0
         OR LENGTH(TRIM(COALESCE(corrected_text, ''))) > 0
-        OR ocr_status IN ('ready', 'empty', 'skipped')
+        OR ocr_status IN ('ready', 'done', 'skipped')
       );
   `, [documentId]);
   return Number(row?.count || 0);
@@ -3210,6 +4174,24 @@ function resolveWritingDirection(options: LooseObject = {}, scanRules = null) {
     return profile?.direction || normalized.direction || options.writingDirection || 'horizontal-ltr-ttb';
   }
   return options.writingDirection || 'horizontal-ltr-ttb';
+}
+
+function hasCjkText(value) {
+  return /[\u3400-\u9fff\uf900-\ufaff]/.test(String(value || ''));
+}
+
+function shouldExpectCjkForDocument(doc: LooseObject = {}, scanRules = null, options: LooseObject = {}) {
+  if (options.expectCjk === true) return true;
+  const direction = resolveWritingDirection(options, scanRules);
+  if (String(direction || '').startsWith('vertical')) return true;
+  return [
+    doc.title,
+    doc.author,
+    doc.version,
+    doc.original_path,
+    doc.stored_pdf_path,
+    doc.file_type
+  ].some(hasCjkText);
 }
 
 function normalizeManualRegion(region: LooseObject = {}) {
@@ -3366,6 +4348,52 @@ async function resolveOcrProfileOptions(payload: LooseObject = {}) {
   );
 }
 
+async function resolveOcrQualityFallbackOptions(options: LooseObject = {}, scanRules = null) {
+  const selectedPackageId = String(options.packageId || '').trim();
+  if (!ocrPackageManager || !selectedPackageId || selectedPackageId === 'paddle-ppocrv5') return {};
+  const direction = resolveWritingDirection(options, scanRules);
+  const expectCjk = options.expectCjk === true || String(direction || '').startsWith('vertical');
+  if (!expectCjk) return {};
+  const minScoreByPackage = {
+    'cnocr-doc': 0.35,
+    tesseract5: 0.35,
+    'kraken-htr': 0.05
+  };
+  const minCjkCharsByPackage = {
+    tesseract5: 10
+  };
+  const minCjkRatioByPackage = {
+    tesseract5: 0.35
+  };
+  const qualityPolicy = {
+    expectCjk,
+    minCjkChars: minCjkCharsByPackage[selectedPackageId] ?? 6,
+    minCjkRatio: minCjkRatioByPackage[selectedPackageId] ?? 0.18,
+    minScore: minScoreByPackage[selectedPackageId] ?? 0.08,
+    maxConsecutiveLowQualityPages: selectedPackageId === 'kraken-htr' ? 4 : 8,
+    abortMessage: selectedPackageId === 'kraken-htr'
+      ? 'Kraken 当前模型连续多页没有得到可用中文结果'
+      : '当前 OCR 模型连续多页没有得到可用中文结果'
+  };
+  const paddleInfo = await ocrPackageManager.getInstalledInfo('paddle-ppocrv5').catch(() => null);
+  if (!paddleInfo?.installed || !paddleInfo?.canActivate) {
+    return { qualityPolicy };
+  }
+  const fallback = ocrPackageManager.resolveProfileOptions(
+    'paddle-ppocrv5',
+    '',
+    options.ocrMode === 'efficiency' ? 'balanced' : 'precision'
+  );
+  return {
+    qualityPolicy,
+    fallbackPackageId: fallback.packageId,
+    fallbackProfile: fallback.profile || {},
+    fallbackDpi: fallback.dpi || 280,
+    fallbackWritingDirection: direction || fallback.writingDirection || 'horizontal-ltr',
+    fallbackQuality: qualityPolicy
+  };
+}
+
 async function runOcrForRegion(payload: LooseObject = {}) {
   const documentId = Number(payload.documentId);
   const pageNumber = Number(payload.pageNumber);
@@ -3445,28 +4473,86 @@ async function runOcrForDocument(documentId, options: LooseObject = {}) {
     const effectiveScanRules = buildEffectiveScanRules(doc, options);
     const scanRulesEnabled = Boolean(effectiveScanRules?.enabled);
     const mergePages = Boolean(options.mergePages || options.pageRanges);
+    const expectCjk = shouldExpectCjkForDocument(doc, effectiveScanRules, options);
+    const qualityFallbackOptions = await resolveOcrQualityFallbackOptions({ ...options, expectCjk }, effectiveScanRules);
+    if (qualityFallbackOptions.fallbackPackageId) {
+      await logInfo('ocr_quality_fallback_enabled', {
+        documentId,
+        packageId: options.packageId || '',
+        fallbackPackageId: qualityFallbackOptions.fallbackPackageId,
+        direction: resolveWritingDirection(options, effectiveScanRules)
+      });
+    }
     const pages = await ocrService.ocrPdf(doc.stored_pdf_path, {
       ...options,
+      ...qualityFallbackOptions,
       forceChunk: true,
-      chunkMaxPages: options.chunkMaxPages || 10,
+      chunkMaxPages: positiveInteger(options.chunkMaxPages, 2),
       chunkDelayMs: Number.isFinite(Number(options.chunkDelayMs)) ? Number(options.chunkDelayMs) : 80,
       shouldCancel: () => control.shouldCancel(),
       waitIfPaused: () => control.waitIfPaused(),
       scanRules: effectiveScanRules,
       writingDirection: resolveWritingDirection(options, effectiveScanRules),
-      onChunkDone: scanRulesEnabled
-        ? async (chunk) => {
-          const lastPage = (chunk.pageNumbers || [])[chunk.pageNumbers.length - 1] || chunk.startPage + chunk.pageCount - 1;
+      onPageDone: scanRulesEnabled
+        ? async (page) => {
+          const pageNumbers = page.pageNumbers || [];
+          const lastPage = pageNumbers[pageNumbers.length - 1] || page.startPage;
+          const processed = Number(page.processedSelected || 0) || lastPage;
+          const total = Number(page.selectedTotal || 0) || doc.page_count || 0;
           const persist = shouldPersistOcrCheckpoint(documentId, lastPage);
-          await library.upsertSpecificPages(documentId, chunk.pageNumbers || [], chunk.pages || [], '', {
-            durationMs: chunk.durationMs,
-            persist
+          await library.upsertSpecificPages(documentId, pageNumbers, page.pages || [], '', {
+            durationMs: page.durationMs,
+            persist,
+            preserveExistingOnEmpty: true
           });
           sendOcrProgress({
             documentId,
             stage: 'ocr_checkpoint',
-            processed: lastPage,
-            total: doc.page_count || 0,
+            processed,
+            total,
+            pageNumbers,
+            startPage: pageNumbers[0] || page.startPage,
+            endPage: lastPage,
+            message: `已写入第 ${lastPage} 页`
+          });
+        }
+        : async (page) => {
+          const lastPage = page.startPage + page.pageCount - 1;
+          const processed = Number(page.processedSelected || 0) || lastPage;
+          const total = Number(page.selectedTotal || 0) || doc.page_count || 0;
+          const persist = shouldPersistOcrCheckpoint(documentId, lastPage);
+          await library.upsertPageBatch(documentId, page.startPage, page.pages || [], '', {
+            durationMs: page.durationMs,
+            persist,
+            preserveExistingOnEmpty: true
+          });
+          sendOcrProgress({
+            documentId,
+            stage: 'ocr_checkpoint',
+            processed,
+            total,
+            pageNumbers: page.pageNumbers || [page.startPage],
+            startPage: page.startPage,
+            endPage: lastPage,
+            message: `已写入第 ${lastPage} 页`
+          });
+        },
+      onChunkDone: scanRulesEnabled
+        ? async (chunk) => {
+          const lastPage = (chunk.pageNumbers || [])[chunk.pageNumbers.length - 1] || chunk.startPage + chunk.pageCount - 1;
+          const processed = Number(chunk.processedSelected || 0) || lastPage;
+          const total = Number(chunk.selectedTotal || 0) || doc.page_count || 0;
+          const persist = shouldPersistOcrCheckpoint(documentId, lastPage);
+          await library.upsertSpecificPages(documentId, chunk.pageNumbers || [], chunk.pages || [], '', {
+            durationMs: chunk.durationMs,
+            persist,
+            preserveExistingOnEmpty: true
+          });
+          sendOcrProgress({
+            documentId,
+            stage: 'ocr_checkpoint',
+            processed,
+            total,
             pageNumbers: chunk.pageNumbers || [],
             startPage: (chunk.pageNumbers || [])[0] || chunk.startPage,
             endPage: lastPage,
@@ -3483,16 +4569,19 @@ async function runOcrForDocument(documentId, options: LooseObject = {}) {
         }
         : async (chunk) => {
           const lastPage = chunk.startPage + chunk.pageCount - 1;
+          const processed = Number(chunk.processedSelected || 0) || lastPage;
+          const total = Number(chunk.selectedTotal || 0) || doc.page_count || 0;
           const persist = shouldPersistOcrCheckpoint(documentId, lastPage);
           await library.upsertPageBatch(documentId, chunk.startPage, chunk.pages || [], '', {
             durationMs: chunk.durationMs,
-            persist
+            persist,
+            preserveExistingOnEmpty: true
           });
           sendOcrProgress({
             documentId,
             stage: 'ocr_checkpoint',
-            processed: lastPage,
-            total: doc.page_count || 0,
+            processed,
+            total,
             pageNumbers: [],
             startPage: chunk.startPage,
             endPage: lastPage,
@@ -3538,11 +4627,15 @@ async function runOcrForDocument(documentId, options: LooseObject = {}) {
       errors: errors.length,
       remainingIssues: remainingIssues.length
     });
+    const completedTotal = Array.isArray(pages.pageMap) && pages.pageMap.length
+      ? pages.pageMap.length
+      : (doc.page_count || pages.length);
     sendOcrProgress({
       documentId,
       stage: errors.length ? 'ocr_partial' : 'ocr_done',
-      processed: doc.page_count || pages.length,
-      total: doc.page_count || pages.length,
+      processed: completedTotal,
+      total: completedTotal,
+      originalTotal: doc.page_count || pages.totalPages || pages.length,
       message: errors.length ? `OCR 完成，${errors.length} 个分段失败` : 'OCR 完成'
     });
     return library.getDocument(documentId);
@@ -3583,7 +4676,46 @@ async function runOcrForDocument(documentId, options: LooseObject = {}) {
 if (gotSingleInstanceLock) {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  if (isSmokeRun) {
+  if (isFirstLaunchSmoke) {
+    const startedAt = Date.now();
+    createWindow({ deferLoad: true });
+    await waitForStartupWindowPaint(2000);
+    const startupVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible());
+    const startupUrl = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.getURL() : '';
+    if (!startupVisible) {
+      throw new Error('first launch smoke: startup window was not visible before initialization');
+    }
+    await initialize();
+    const mainLoadPromise = new Promise<boolean>((resolve) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return resolve(false);
+      const finish = (ok) => {
+        clearTimeout(timer);
+        mainWindow?.webContents?.off('did-finish-load', onFinish);
+        mainWindow?.webContents?.off('did-fail-load', onFail);
+        resolve(ok);
+      };
+      const onFinish = () => finish(true);
+      const onFail = () => finish(false);
+      const timer = setTimeout(() => finish(false), 8000);
+      timer.unref?.();
+      mainWindow.webContents.once('did-finish-load', onFinish);
+      mainWindow.webContents.once('did-fail-load', onFail);
+    });
+    loadMainWindow();
+    const mainLoaded = await mainLoadPromise;
+    const finalVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible());
+    await writeSmokeResult({
+      ok: startupVisible && mainLoaded && finalVisible,
+      startupVisible,
+      startupUrl: startupUrl.slice(0, 80),
+      mainLoaded,
+      finalVisible,
+      elapsedMs: Date.now() - startedAt,
+      userData: app.getPath('userData')
+    });
+    console.log(JSON.stringify({ ok: startupVisible && mainLoaded && finalVisible, startupVisible, mainLoaded, finalVisible }));
+    app.quit();
+  } else if (isSmokeRun) {
     await initialize();
     createWindow();
     scheduleSearchIndexMaintenance();
@@ -3700,6 +4832,31 @@ ipcMain.handle('logs:list', async () => listLogFiles());
 
 ipcMain.handle('logs:clearOld', async () => clearOldLogFiles());
 
+ipcMain.handle('appDialog:show', async (event, options: LooseObject = {}) => showAppDialog(event, options));
+
+ipcMain.on('appDialog:response', (event, payload: LooseObject = {}) => {
+  const settle = appDialogSessions.get(event.sender.id);
+  if (settle) settle(payload.id);
+});
+
+ipcMain.handle('importWizard:show', async (event, options: LooseObject = {}) => showImportWizardWindow(event, options));
+
+ipcMain.on('importWizard:response', (event, payload: LooseObject = {}) => {
+  const settle = importWizardSessions.get(event.sender.id);
+  if (settle) settle(payload);
+});
+
+ipcMain.handle('importFlow:show', async (event, options: LooseObject = {}) => showImportFlowWindow(event, options));
+
+ipcMain.handle('importFlow:getStartPayload', async (event) => {
+  return importFlowPayloads.get(event.sender.id) || normalizeImportFlowPayload();
+});
+
+ipcMain.on('importFlow:finish', (event, payload: LooseObject = {}) => {
+  const settle = importFlowSessions.get(event.sender.id);
+  if (settle) settle(payload);
+});
+
 ipcMain.handle('app:openPath', async (_event, targetPath) => {
   const resolved = path.resolve(String(targetPath || ''));
   if (!resolved) return { ok: false };
@@ -3737,6 +4894,10 @@ ipcMain.handle('appearance:setTheme', async (_event, theme) => {
   applyNativeTheme(theme === 'dark' ? 'dark' : 'light');
   return { ok: true };
 });
+
+ipcMain.on('windowDrag:start', beginWindowDrag);
+ipcMain.on('windowDrag:move', moveWindowDrag);
+ipcMain.on('windowDrag:end', endWindowDrag);
 
 ipcMain.handle('appUpdates:skip', async (_event, payload: LooseObject = {}) => skipUpdateVersion(payload.updateId, payload.version));
 
@@ -4582,6 +5743,7 @@ ipcMain.handle('documents:runOcr', async (_event, payload) => {
     packageId: profileOptions.packageId || '',
     profileId: profileOptions.profileId || '',
     profileName: profileOptions.profileName || '',
+    ocrMode: profileOptions.ocrMode || payload.ocrMode || payload.mode || '',
     pageRanges: payload.pageRanges || '',
     mergePages: Boolean(payload.mergePages),
     scanRegions: payload.scanRegions

@@ -1,0 +1,9 @@
+version: 0.1.0
+files:
+  - url: Scrutario_Setup.exe
+    sha512: Foc4jpyhGVu3/vCas9b2XRmNtUIVoYAlHoL4hyLfbsUaCJLWkBIrPIxx5FQtd3CdioiNDoxjgBevcw0u2uermQ==
+    size: 105803672
+    blockMapSize: 111726
+path: Scrutario_Setup.exe
+sha512: Foc4jpyhGVu3/vCas9b2XRmNtUIVoYAlHoL4hyLfbsUaCJLWkBIrPIxx5FQtd3CdioiNDoxjgBevcw0u2uermQ==
+releaseDate: '2026-05-20T02:13:26.911Z'

@@ -1,0 +1,32 @@
+{
+  "id": "train-1779138322103-d715b2",
+  "status": "cancelled",
+  "trainingKind": "correction-layer",
+  "datasetId": "dataset-1779138318266-4066e7",
+  "datasetName": "烟测训练集",
+  "sampleCount": 20,
+  "validationCount": 4,
+  "modelName": "烟测取消模型",
+  "action": "save-as",
+  "saveAsPath": "",
+  "baseModelId": "paddle-ppocrv5",
+  "description": "",
+  "applicableTo": "",
+  "notes": "",
+  "estimatedSeconds": 245,
+  "createdAt": "2026-05-18T21:05:22.151Z",
+  "updatedAt": "2026-05-18T21:05:22.370Z",
+  "progress": {
+    "stage": "training_cancelled",
+    "message": "训练已取消",
+    "percent": 15,
+    "elapsedSeconds": 0,
+    "etaSeconds": 1,
+    "estimatedSeconds": 245
+  },
+  "logs": [
+    "2026-05-18T21:05:22.315Z training_prepare 准备训练数据",
+    "2026-05-18T21:05:22.365Z training_cancelled 训练已取消"
+  ],
+  "error": ""
+}

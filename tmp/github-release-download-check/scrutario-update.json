@@ -1,0 +1,61 @@
+{
+  "format": "scrutario.update-manifest",
+  "version": "0.1.0",
+  "generatedAt": "2026-05-18T10:27:44.303Z",
+  "packages": [
+    {
+      "kind": "ocr",
+      "id": "paddle-ppocrv5",
+      "name": "PaddleOCR PP-OCRv5",
+      "version": "0.1.0",
+      "asset": "paddle_ppocrv5.socr",
+      "size": 341589209,
+      "sha512": "fDYewyZtQNJFNdhz+InaeIrQV1sd6UnA/HcmDa4ffbyIXSWrnWG12cDX/N1oYV0ihAN0VZBI9zPr0dmgnn6vsg=="
+    },
+    {
+      "kind": "ocr",
+      "id": "kraken-htr",
+      "name": "Kraken 7",
+      "version": "0.1.0",
+      "asset": "kraken_htr.socr",
+      "size": 232244299,
+      "sha512": "1yf6hBky+kJP/PLYXky77srDuPVwaO0DI3q7oP6Pb6jzalx/ra4uzu+IiViCxtSRc11fail1w8RG7lQVY4YOMQ=="
+    },
+    {
+      "kind": "ocr",
+      "id": "cnocr-doc",
+      "name": "CnOCR",
+      "version": "0.1.0",
+      "asset": "cnocr_doc.socr",
+      "size": 356793073,
+      "sha512": "Kg++gw7VdaWCqrJS/qU/8pIU1dVnBKsdedfvETtBACgIdQQmyFfL6Ep2pdOeg8s7wtD+eLf6MRgsfTD4lxjY/A=="
+    },
+    {
+      "kind": "ocr",
+      "id": "tesseract5",
+      "name": "Tesseract 5",
+      "version": "0.1.0",
+      "asset": "tesseract5.socr",
+      "size": 152552984,
+      "sha512": "Jaeqi/DtyaNBS4DLK2txXjlGUkY5uPN+5t0QKay0xsLNe1T+X9ICBj99e5voafkX1Fz1YYa0U3zlYpKsl6XXpQ=="
+    },
+    {
+      "kind": "converter",
+      "id": "document-layout-suite",
+      "name": "Document converter",
+      "version": "0.1.0",
+      "asset": "doc_converter.sconv",
+      "size": 308864611,
+      "sha512": "vAwRrcgahsUvrbmaXzvdolLqhxfkpQr734MFZoywgKUYHxUBxr4f8xbBx8IRmeiC/zOtqHkoveqF9FLsHcB+QA=="
+    },
+    {
+      "kind": "training",
+      "id": "scrutario-ocr-training",
+      "name": "Scrutario OCR training runtime",
+      "version": "0.1.0",
+      "asset": "ocr_train.strain",
+      "size": 1895,
+      "sha512": "Zc9T4MtRD7bUA6LlJqx8ySJuzKw0HY5OrfKMwb3cKNunB3F121rAiuOL2O+IBKlT29teRaVzRZtPIhZLW6lKaw=="
+    }
+  ]
+}

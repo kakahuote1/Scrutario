@@ -1,0 +1,23 @@
+{
+  "format": "guji-training-dataset",
+  "version": 1,
+  "id": "dataset-1778765977322-b3389f",
+  "name": "probe",
+  "createdAt": "2026-05-14T13:39:37.328Z",
+  "updatedAt": "2026-05-14T13:39:37.360Z",
+  "samples": [
+    {
+      "id": "s1",
+      "imageFile": "",
+      "text": "a",
+      "source": {},
+      "layoutHint": "single-line",
+      "direction": "",
+      "originalOcrText": "",
+      "useForTraining": true,
+      "createdAt": "2026-05-14T13:39:37.347Z",
+      "updatedAt": "2026-05-14T13:39:37.360Z",
+      "trainedTaskIds": []
+    }
+  ]
+}

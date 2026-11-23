@@ -1,0 +1,29 @@
+{
+  "mode": "train",
+  "datasetRoot": "D:\\cursor\\workplace\\search\\tmp\\training-smoke\\userData\\train\\tasks\\train-1779138319569-6b1a9c\\dataset",
+  "outputRoot": "D:\\cursor\\workplace\\search\\tmp\\training-smoke\\userData\\train\\tasks\\train-1779138319569-6b1a9c\\output",
+  "trainingKind": "correction-layer",
+  "modelName": "matrix-paddle-ppocrv5",
+  "baseModelId": "paddle-ppocrv5",
+  "baseModelDir": "",
+  "krakenPackageDir": "",
+  "krakenPythonPath": "",
+  "krakenKetosPath": "",
+  "krakenBaseModelPath": "",
+  "tesseractPackageDir": "",
+  "tesseractPythonPath": "",
+  "tesseractPath": "",
+  "tesseractLstmtrainingPath": "",
+  "tesseractCombinePath": "",
+  "tesseractBaseLang": "",
+  "tesseractMaxIterations": 60,
+  "krakenEpochs": 1,
+  "description": "",
+  "applicableTo": "",
+  "notes": "",
+  "saveAsPath": "",
+  "resourceLimit": {
+    "threads": 1
+  },
+  "taskId": "train-1779138319569-6b1a9c"
+}

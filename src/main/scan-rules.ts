@@ -161,6 +161,7 @@ interface ScanRuleProgress {
   stage: string;
   processed: number;
   total: number;
+  originalTotal?: number;
   message?: string;
 }
 
@@ -760,8 +761,9 @@ async function preparePdfForScanRulesLocal(
   await fs.writeFile(preparedPath, Buffer.from(bytes));
   options.progress?.({
     stage: 'ocr_rules_applied',
-    processed: pageMap.length,
-    total: totalPages,
+    processed: 0,
+    total: pageMap.length,
+    originalTotal: totalPages,
     message: `扫描规则已应用：${pageMap.length}/${totalPages} 页`
   });
 

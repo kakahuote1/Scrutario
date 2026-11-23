@@ -1,0 +1,29 @@
+{
+  "mode": "train",
+  "datasetRoot": "D:\\cursor\\workplace\\search\\tmp\\training-smoke\\userData\\train\\tasks\\train-1779138320096-47d9d2\\dataset",
+  "outputRoot": "D:\\cursor\\workplace\\search\\tmp\\training-smoke\\userData\\train\\tasks\\train-1779138320096-47d9d2\\output",
+  "trainingKind": "correction-layer",
+  "modelName": "matrix-kraken-htr",
+  "baseModelId": "kraken-htr",
+  "baseModelDir": "",
+  "krakenPackageDir": "",
+  "krakenPythonPath": "",
+  "krakenKetosPath": "",
+  "krakenBaseModelPath": "",
+  "tesseractPackageDir": "",
+  "tesseractPythonPath": "",
+  "tesseractPath": "",
+  "tesseractLstmtrainingPath": "",
+  "tesseractCombinePath": "",
+  "tesseractBaseLang": "",
+  "tesseractMaxIterations": 60,
+  "krakenEpochs": 1,
+  "description": "",
+  "applicableTo": "",
+  "notes": "",
+  "saveAsPath": "",
+  "resourceLimit": {
+    "threads": 1
+  },
+  "taskId": "train-1779138320096-47d9d2"
+}

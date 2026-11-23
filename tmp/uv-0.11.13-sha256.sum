@@ -1,0 +1,20 @@
+20a2edffd323ef78a5c015ec8c96f3f02bba382c58421929e07b67c1b0ded4af *source.tar.gz
+196a58aa24da89144187670df7c407358028984537fbc2f8f2d8f7a2604980df *uv-aarch64-apple-darwin.tar.gz
+07c3c997020430a9f287fc05ff4c63fd5744eec49df5392a34731ed1a0971f2e *uv-aarch64-pc-windows-msvc.zip
+12366407dc1fdba5179b10bd69c11ebfc2eff25791366089c0b2f5701056efc5 *uv-aarch64-unknown-linux-gnu.tar.gz
+bea8a97b1b3ed41491e075c1f474e7f0249582aa3f62849c4e874b5f34ddc95e *uv-aarch64-unknown-linux-musl.tar.gz
+ee282adf170eb845821309ca6038fdd87a93dd25326f96efe6ea58a1b66a9064 *uv-arm-unknown-linux-musleabihf.tar.gz
+4761e38e3d5ca62e87ef13bc35ba169e6ebd126472482095405367b31be88945 *uv-armv7-unknown-linux-gnueabihf.tar.gz
+d54342a96dda65339b4f7b9e6bb7a27b81aeeffca14e5dfa7911d00fe4a3ead9 *uv-armv7-unknown-linux-musleabihf.tar.gz
+a9b2d96a118a401c7dc5b717752a074b6324ddc9b36dcb2b60466a4e2912a3ba *uv-i686-pc-windows-msvc.zip
+630774d3fd255a219a6eef58f004201737c60f4b282777fb99e599cd90567fe4 *uv-i686-unknown-linux-gnu.tar.gz
+52cb28c81ca43ea5184f944c31555981cb29c03c2497fa848541af5ee4d8448f *uv-i686-unknown-linux-musl.tar.gz
+7f302104ea18a01381fe58434b593f887c4f10bc523ad50781de408fbec54354 *uv-powerpc64le-unknown-linux-gnu.tar.gz
+3264ce97b34d5c8d37c1e67821a74960ca89237e001253309a3cda25fb416040 *uv-riscv64gc-unknown-linux-gnu.tar.gz
+44f23b8e59fd8628fb68383e4cbdf78c3cff02ed86d3dcea5605ebd7757ca363 *uv-riscv64gc-unknown-linux-musl.tar.gz
+e0e5e0a652650900d97f6a660bae526601033d9d071ca5dd9ca735442161ebed *uv-s390x-unknown-linux-gnu.tar.gz
+99aad3f4956f5b92efd83eca6d87bf03e10688899487ad541f904c9c25c61dc1 *uv-x86_64-apple-darwin.tar.gz
+0953ac2ef4fbe47ad469bfa80b658a577a02c4d73a2fb9c4c7c70dda432efded *uv-x86_64-pc-windows-msvc.zip
+f830ea3d38ae1492acf53cb7f2cd0f81d6ae22b42d2d7310a6c7d42c451e1a43 *uv-x86_64-unknown-linux-gnu.tar.gz
+5635afc285df86ce6f05f3f22335f9548b0026e58531904482c9670a1c1c65d9 *uv-x86_64-unknown-linux-musl.tar.gz
+

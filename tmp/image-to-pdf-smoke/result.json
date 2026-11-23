@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "title": "Scrutario",
+  "imagePdf": {
+    "pdfPath": "D:\\cursor\\workplace\\search\\tmp\\image-to-pdf-smoke\\output.pdf",
+    "pageCount": 1
+  },
+  "imagePdfAuto": {
+    "pdfPath": "D:\\cursor\\workplace\\search\\tmp\\image-to-pdf-smoke\\userData\\tmp\\img-pdf\\page-001-2026-05-17T02-30-10-354Z.pdf",
+    "pageCount": 1
+  }
+}

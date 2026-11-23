@@ -1,0 +1,12 @@
+{
+  "format": "scrutario.conv.builtin",
+  "engine": "builtin-text-pdf",
+  "id": "document-layout-suite",
+  "name": "Scrutario Built-in Document Converter",
+  "version": "0.1.0",
+  "tools": [
+    "Electron printToPDF",
+    "Scrutario text extractors"
+  ],
+  "description": "Built-in converter for common text documents. It extracts readable text and renders a searchable preview PDF without external runtime setup."
+}

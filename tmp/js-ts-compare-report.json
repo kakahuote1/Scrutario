@@ -1,0 +1,350 @@
+[
+  {
+    "name": "text-clean",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 496,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 453,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "scan-rules",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 3059,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 3061,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "scan-rule-template",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 611,
+      "summary": {
+        "ok": true,
+        "profiles": 1,
+        "regions": 2
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 627,
+      "summary": {
+        "ok": true,
+        "profiles": 1,
+        "regions": 2
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "search-db",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 499,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 792,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "exporters",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 221,
+      "summary": {
+        "ok": true,
+        "textLength": 85,
+        "markdownLength": 74,
+        "htmlLength": 788
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 161,
+      "summary": {
+        "ok": true,
+        "textLength": 85,
+        "markdownLength": 74,
+        "htmlLength": 788
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "documents",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 589,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 529,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "image-to-pdf",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 2897,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 2841,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "library-package",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 1516,
+      "summary": {
+        "ok": true,
+        "exported": 1,
+        "imported": 1,
+        "skippedOnSecondImport": 1,
+        "rollbackPreservedDocuments": 1
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 1703,
+      "summary": {
+        "ok": true,
+        "exported": 1,
+        "imported": 1,
+        "skippedOnSecondImport": 1,
+        "rollbackPreservedDocuments": 1
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "chunks",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 3782,
+      "summary": {
+        "ok": true,
+        "pages": 3,
+        "progressEvents": 11,
+        "checkpoints": 3,
+        "failedChunks": 1,
+        "cancelChecks": 2,
+        "mappedCheckpoints": 2
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 3775,
+      "summary": {
+        "ok": true,
+        "pages": 3,
+        "progressEvents": 11,
+        "checkpoints": 3,
+        "failedChunks": 1,
+        "cancelChecks": 2,
+        "mappedCheckpoints": 2
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "training",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 3046,
+      "summary": {
+        "ok": true,
+        "packageVerified": true,
+        "datasetSamples": 20,
+        "smallTaskStatus": "succeeded",
+        "taskStatus": "succeeded",
+        "cancelledStatus": "cancelled"
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 3010,
+      "summary": {
+        "ok": true,
+        "packageVerified": true,
+        "datasetSamples": 20,
+        "smallTaskStatus": "succeeded",
+        "taskStatus": "succeeded",
+        "cancelledStatus": "cancelled"
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "document-importer",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 104494,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 103582,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "default-packages",
+    "baseline": {
+      "ok": false,
+      "timedOut": false,
+      "ms": 546,
+      "summary": null,
+      "stderr": "Error: umi_paddle.socr is missing\n    at assert (D:\\cursor\\workplace\\search\\tmp\\js-baseline\\scripts\\smoke-default-packages.js:13:25)\n    at main (D:\\cursor\\workplace\\search\\tmp\\js-baseline\\scripts\\smoke-default-packages.js:32:3)\n"
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 101871,
+      "summary": {
+        "ok": true
+      },
+      "stderr": ""
+    },
+    "sameSummary": false
+  },
+  {
+    "name": "large-pdf-rules",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 4539,
+      "summary": {
+        "ok": true,
+        "pages": 120,
+        "totalPages": 1457,
+        "progressEvents": 17
+      },
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 5124,
+      "summary": {
+        "ok": true,
+        "pages": 120,
+        "totalPages": 1457,
+        "progressEvents": 17
+      },
+      "stderr": ""
+    },
+    "sameSummary": true
+  },
+  {
+    "name": "pdf-boundaries",
+    "baseline": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 123657,
+      "summary": null,
+      "stderr": ""
+    },
+    "current": {
+      "ok": true,
+      "timedOut": false,
+      "ms": 122894,
+      "summary": null,
+      "stderr": ""
+    },
+    "sameSummary": true
+  }
+]

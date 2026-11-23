@@ -1,0 +1,49 @@
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+
+# Build output and packaged releases
+dist/
+dist-ocrfix/
+out/
+release/
+*.exe
+!build/rcedit-x64.exe
+*.blockmap
+latest.yml
+
+# Local runtime data
+data/
+dev-data/
+data-dev/
+logs/
+cache/
+*.log
+*.tmp
+*.bak
+
+# Internal notes, fixtures, and large local samples
+docs/
+test/
+pdf/
+tmp/
+vendor/
+
+# Editor and OS files
+.idea/
+.vscode/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Legacy local scratch files kept out of the public repository
+/main.js
+/preload.js
+/renderer.js
+/training-window.js
+/guji-ui-before.png
+/guji-ui-console.txt
+/guji-ui-v1-min.png
+/打开测试版.cmd

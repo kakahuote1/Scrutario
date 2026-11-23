@@ -39,6 +39,28 @@ function resolveAsarUnpackedPath(filePath) {
   return String(filePath || '').replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2');
 }
 
+async function fileSha256(filePath) {
+  const hash = crypto.createHash('sha256');
+  const handle = await fs.open(filePath, 'r');
+  try {
+    for await (const chunk of handle.createReadStream()) hash.update(chunk);
+  } finally {
+    await handle.close();
+  }
+  return hash.digest('hex');
+}
+
+async function syncBundledPythonRunner(packageDir) {
+  const sourcePath = path.join(__dirname, PYTHON_RUNNER_FILE);
+  const targetPath = path.join(packageDir, PYTHON_RUNNER_FILE);
+  if (!(await pathExists(sourcePath)) || !(await pathExists(packageDir))) return false;
+  const sourceHash = await fileSha256(sourcePath);
+  const targetHash = await pathExists(targetPath) ? await fileSha256(targetPath) : '';
+  if (sourceHash === targetHash) return false;
+  await fs.copyFile(sourcePath, targetPath);
+  return true;
+}
+
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -1013,6 +1035,9 @@ class OcrPackageManager {
     if (isPythonCapability(capability)) {
       pythonPath = windowsVenvPython(path.join(packageDir, '.venv'));
       runnerPath = path.join(packageDir, PYTHON_RUNNER_FILE);
+      if (await pathExists(pythonPath)) {
+        await syncBundledPythonRunner(packageDir).catch(() => false);
+      }
     } else {
       executablePath = await findFile(packageDir, capability.executable || 'Umi-OCR.exe');
     }
@@ -1650,6 +1675,9 @@ class OcrPackageManager {
 
     const pythonPath = windowsVenvPython(path.join(packageDir, '.venv'));
     const runnerPath = path.join(packageDir, PYTHON_RUNNER_FILE);
+    if (await pathExists(pythonPath)) {
+      await syncBundledPythonRunner(packageDir).catch(() => false);
+    }
     if (!(await pathExists(pythonPath)) || !(await pathExists(runnerPath))) {
       throw new Error('OCR 运行环境不完整，请先重新下载安装?');
     }
@@ -1779,6 +1807,7 @@ class OcrPackageManager {
     }
     if (isPythonCapability(info)) {
       await repairPortablePythonEnvironment(info.packageDir);
+      await syncBundledPythonRunner(info.packageDir).catch(() => false);
       return {
         type: 'python',
         packageId: info.id,

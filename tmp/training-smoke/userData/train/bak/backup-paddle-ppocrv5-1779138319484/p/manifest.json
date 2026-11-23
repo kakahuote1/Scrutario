@@ -1,0 +1,7 @@
+{
+  "format": "scrutario.model-backup",
+  "backupType": "base-replacement-state",
+  "baseModelId": "paddle-ppocrv5",
+  "replacedBy": "trained-1779138319470-0cf0f8",
+  "reason": "replace"
+}

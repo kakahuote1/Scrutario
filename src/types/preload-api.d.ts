@@ -95,4 +95,9 @@ export interface ScrutarioPreloadApi {
     cancel(): Promise<OperationResult>;
     setEnabled(enabled: boolean): Promise<OperationResult>;
   };
+  importFlow?: {
+    show(options?: Record<string, unknown>): Promise<Record<string, unknown>>;
+    getStartPayload(): Promise<Record<string, unknown>>;
+    finish(payload?: Record<string, unknown>): void;
+  };
 }

@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "taskId": "train-1779138320641-f547ec",
+  "modelName": "matrix-cnocr-doc",
+  "description": "训练样本生成的 OCR 文字识别模型。",
+  "speed": "中等",
+  "accuracy": "随训练数据变化",
+  "validation": {
+    "sampleCount": 20,
+    "beforeErrorRate": 0.2,
+    "afterErrorRate": 0.18,
+    "conclusion": "轻微改善"
+  },
+  "createdAt": "2026-05-18T21:05:21.082Z"
+}
